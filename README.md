@@ -2,7 +2,7 @@
 
 Turns a hotel's night-shift events and free-text logs into an action-first handover for the morning manager.
 
-**Status:** `POST /handover` works for structured events and free text. The browser view is not built yet.
+**Live page:** https://night-shift-handover-ten.vercel.app
 
 ## Run locally
 
@@ -23,6 +23,8 @@ jq -n --slurpfile d data/events.json --rawfile p data/night-logs.md \
   curl -sS https://night-shift-handover-ten.vercel.app/handover \
     -H 'content-type: application/json' --data-binary @-
 ```
+
+Bad input returns 400. More than 1 MB, 2,000 events, or 20,000 characters of `proseText` returns 413. A failed reading of the log returns 503.
 
 ## Checks
 

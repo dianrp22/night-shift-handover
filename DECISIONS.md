@@ -9,9 +9,7 @@ Work in progress. Sections marked "To do" are filled in as the work happens.
 
 ## Status
 
-Built: input checks, the 07:00 cut, joining across nights, state and priority rules, the Gemini reader, structured JSON logs, and `POST /handover`.
-
-Not built yet: the browser view.
+Built: input checks, the 07:00 cut, joining across nights, state and priority rules, the Gemini reader, structured JSON logs, `POST /handover`, and the browser page.
 
 ## Decisions so far
 
@@ -71,6 +69,21 @@ The reader keeps the last 50 answers in memory, by a hash of the log text, model
 - Guest text stays in memory until the instance stops.
 
 A shared store such as Redis would fix the first three points, but needs rules for keeping guest data.
+
+## Browser page
+
+- The page uses the sample data and calls the same `POST /handover`. It lets the manager choose 29 or 30 May. It has no upload for other data.
+- Every choice or retry clears the old result first. An answer is shown only if it belongs to the latest request and to the selected morning.
+- Log text is inserted as plain text by React. No raw HTML is used.
+- Long warnings are collapsed to their first sentence, and the full text can be opened. Short warnings are listed first.
+
+## Public endpoint and quota
+
+The endpoint has no login, so that reviewers can test it. This is a known risk: anyone with the URL can use our Gemini quota. If the quota is used up, new logs return 503 until it recovers. Text that is already in the cache still works.
+
+What limits the risk today: a request may have at most 1 MB, 2,000 events, and 20,000 characters of free text. Larger requests return 413 before the model is called. There is no limit on the number of requests.
+
+Before real use: a key for each hotel, a rate limit, and a spending limit at Google.
 
 ## Logs
 
