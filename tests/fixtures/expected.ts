@@ -22,13 +22,17 @@ export function expectedRows(day: string): Row[] {
     });
 }
 
+/** The document's label for an excerpt, such as "P-205". */
+export function proseLabel(text: string): string | undefined {
+  return Object.entries(SAMPLE_PROSE).find(([, { excerpt }]) => excerpt.includes(text) || text.includes(excerpt.slice(0, 40)))?.[0];
+}
+
 /** Turns generated IDs into the labels of the document, by comparing the original words. */
 export function actualRows(handover: Handover): Row[] {
   const label = (id: string): string => {
     if (id.startsWith("evt_")) return id.replace("evt_", "");
     const text = handover.sources[id].text;
-    const match = Object.entries(SAMPLE_PROSE).find(([, { excerpt }]) => excerpt.includes(text) || text.includes(excerpt.slice(0, 40)));
-    return match?.[0] ?? `unknown(${text.slice(0, 40)})`;
+    return proseLabel(text) ?? `unknown(${text.slice(0, 40)})`;
   };
   return handover.items.map(({ refs, priority, state }) => ({ refs: refs.map(label).sort().join(", "), priority, state }));
 }

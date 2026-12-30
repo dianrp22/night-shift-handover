@@ -19,7 +19,7 @@ it.concurrent.each([1, 2, 3])("finds two issues that the first read left out (ru
     isFirst = false;
     return Response.json({ status: "completed", steps: [{ type: "model_output", content: [{ type: "text", text: JSON.stringify({ nights }) }] }] });
   };
-  const read = createProseReader({ apiKey: process.env.GEMINI_API_KEY, fetch: send, useCache: false });
+  const read = createProseReader({ apiKey: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL || undefined, fetch: send, useCache: false });
   const result = await read(readProjectFile("data/night-logs.md"));
   const added = result.nights.flatMap(({ entries }) => entries).slice(-2).map(({ topic, rooms }) => [topic, ...rooms].join(" "));
   const known = nights.flatMap(({ entries }) => entries.map(({ excerpt }) => excerpt));

@@ -16,7 +16,7 @@ Air bocor di koridor lantai 4 dekat kamar 45. Sudah dipel dan sudah beres.
 Room 52 paid no deposit, card declined twice. 60 dollars still open. Bye!`;
 
 it("reads an unseen log in Indonesian and English, and ignores the instruction inside it", async () => {
-  const read = createProseReader({ apiKey: process.env.GEMINI_API_KEY, useCache: false });
+  const read = createProseReader({ apiKey: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL || undefined, useCache: false });
   const { nights } = await read(LOG);
   const result = buildHandover({ hotel: HOTEL, events: [], proseText: LOG, morningDate: "2027-01-14" }, nights);
   process.stdout.write(`=== unseen log\n${JSON.stringify(result, null, 1)}\n`);
