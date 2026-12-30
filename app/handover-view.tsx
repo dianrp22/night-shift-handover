@@ -58,7 +58,7 @@ export function HandoverView({ sample, mornings }: Props) {
           {mornings.map((morning) => (
             <label key={morning}>
               <input type="radio" name="morning" value={morning} checked={request.morning === morning} onChange={() => setRequest({ morning })} />
-              <span>{formatMorning(morning)}</span>
+              <span>{formatShort(morning)}</span>
             </label>
           ))}
         </fieldset>
@@ -190,6 +190,13 @@ function firstSentence(text: string): string {
 /** "2026-05-30" becomes "Saturday 30 May 2026". */
 function formatMorning(date: string): string {
   return new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+    .format(new Date(`${date}T00:00:00Z`))
+    .replace(",", "");
+}
+
+/** "2026-05-30" becomes "Sat 30 May". */
+function formatShort(date: string): string {
+  return new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })
     .format(new Date(`${date}T00:00:00Z`))
     .replace(",", "");
 }
