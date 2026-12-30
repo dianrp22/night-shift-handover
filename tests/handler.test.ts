@@ -6,7 +6,7 @@ import { event, nightsOf, prose, request, type NightEntry } from "./fixtures/mak
 
 const post = (body: unknown) =>
   new Request("http://test/handover", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) });
-const reader = (entries: NightEntry[]): ProseReader => async () => ({ nights: nightsOf(entries), modelMs: 12, attempts: 1, cached: false });
+const reader = (entries: NightEntry[]): ProseReader => async () => ({ nights: nightsOf(entries), modelMs: 12, attempts: 1, retryReason: null, secondRead: "not_needed", cached: false });
 
 function setup(read: ProseReader) {
   const lines: LogFields[] = [];

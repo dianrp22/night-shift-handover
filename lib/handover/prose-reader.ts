@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { addMissedEntries, findMissedText } from "./prose-check";
 import { PROSE_STATUSES, TOPIC_IDS, type ProseStatus, type TopicId } from "./types";
 
 export const DEFAULT_MODEL = "gemini-3.5-flash-lite";
@@ -33,6 +34,10 @@ export interface ProseReading {
   nights: RawNight[];
   modelMs: number;
   attempts: number;
+  /** Why the first attempt failed, if it did. */
+  retryReason: string | null;
+  /** Second read of unused text: not needed, how many entries it added, or why it failed. */
+  secondRead: "not_needed" | `added_${number}` | `failed_${string}`;
   cached: boolean;
 }
 
@@ -56,9 +61,9 @@ Split the log into night sections. For each section return:
 
 Inside each section, return one entry for each separate issue or event:
 - Do not merge different issues. Do not split one issue into several entries.
-- Include every issue, also small, finished, or uncertain ones. Skip only greetings and sign-offs.
+- Include every issue, also small, finished, or uncertain ones. Skip only greetings and sign-offs. An issue can appear right before or after them, so read the log to its last sentence.
 - excerpt: one continuous passage copied character for character from the log, in its original language. Include every sentence about the issue, including requests to colleagues. Never translate, shorten, or correct it. It must contain the room number if there is one.
-- summary: one to three short English sentences. Use only facts from the excerpt. Copy room numbers, amounts, and times exactly. Do not add advice, causes, or conclusions. If the excerpt says "tomorrow" or similar, do not turn it into a date.
+- summary: one to three short English sentences. Use only facts from the excerpt. Copy room numbers, amounts, and times exactly. Include any deadline, such as a guest who must leave or catch a flight. Do not add advice, causes, or conclusions. If the excerpt says "tomorrow" or similar, keep that word and do not turn it into a date.
 - topic: the best match from the list below.
 - rooms: the rooms that have the issue. Do not include a room that is only nearby or that a guest was moved to. Empty if the room is unknown.
 - location: a shared area in English, including floor and nearby room if given, such as "5th floor corridor near room 501". Null if the issue is in a guest room or the place is unknown or vague.
@@ -90,83 +95,121 @@ Topics:
 - lost_keycard: a lost key
 - other: anything else`;
 
+const SECOND_READ = `This is a second read. The input is JSON: "log" is the full log, and "unused" lists numbered passages that the first read did not use. The first read often misses issues, so check every passage.
+
+Return one result for each passage number:
+- hasIssue: true if any part of the passage describes a problem, request, or event. A passage can mix a greeting or sign-off with an issue. A small, unimportant, or not urgent problem is still an issue. False only if the whole passage is a greeting, a sign-off, an introduction, or a comment on an issue described right next to it.
+- entries: the issues in this passage, or an empty list if hasIssue is false. Copy each excerpt from this passage only.`;
+
 const nullable = (type: string) => ({ type: [type, "null"] });
-const SCHEMA = {
-  type: "object",
-  properties: {
-    nights: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          heading: nullable("string"),
-          morningDay: nullable("integer"),
-          morningMonth: nullable("integer"),
-          morningYear: nullable("integer"),
-          weekday: { anyOf: [{ type: "string", enum: WEEKDAYS }, { type: "null" }] },
-          entries: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                excerpt: { type: "string" },
-                summary: { type: "string" },
-                topic: { type: "string", enum: [...TOPIC_IDS] },
-                rooms: { type: "array", items: { type: "string" } },
-                location: nullable("string"),
-                guest: nullable("string"),
-                time: nullable("string"),
-                status: { type: "string", enum: [...PROSE_STATUSES] },
-                tomorrowPhrase: nullable("string"),
-              },
-              required: ["excerpt", "summary", "topic", "rooms", "location", "guest", "time", "status", "tomorrowPhrase"],
-            },
-          },
-        },
-        required: ["heading", "morningDay", "morningMonth", "morningYear", "weekday", "entries"],
-      },
+const ENTRIES = {
+  type: "array",
+  items: {
+    type: "object",
+    properties: {
+      excerpt: { type: "string" },
+      summary: { type: "string" },
+      topic: { type: "string", enum: [...TOPIC_IDS] },
+      rooms: { type: "array", items: { type: "string" } },
+      location: nullable("string"),
+      guest: nullable("string"),
+      time: nullable("string"),
+      status: { type: "string", enum: [...PROSE_STATUSES] },
+      tomorrowPhrase: nullable("string"),
     },
+    required: ["excerpt", "summary", "topic", "rooms", "location", "guest", "time", "status", "tomorrowPhrase"],
   },
-  required: ["nights"],
 };
+
+const listOf = (name: string, properties: Record<string, object>) => ({
+  type: "object",
+  properties: { [name]: { type: "array", items: { type: "object", properties, required: Object.keys(properties) } } },
+  required: [name],
+});
+
+const SCHEMA = listOf("nights", {
+  heading: nullable("string"),
+  morningDay: nullable("integer"),
+  morningMonth: nullable("integer"),
+  morningYear: nullable("integer"),
+  weekday: { anyOf: [{ type: "string", enum: WEEKDAYS }, { type: "null" }] },
+  entries: ENTRIES,
+});
+
+const SECOND_SCHEMA = listOf("passages", { number: { type: "integer" }, hasIssue: { type: "boolean" }, entries: ENTRIES });
 
 export interface ReaderOptions {
   apiKey: string | undefined;
   model?: string;
   fetch?: typeof fetch;
   timeoutMs?: number;
+  /** Wait before the retry. An immediate retry rarely helps when the model is busy. */
+  retryDelayMs?: number;
   useCache?: boolean;
 }
 
 export type ProseReader = (proseText: string) => Promise<ProseReading>;
 
 export function createProseReader(options: ReaderOptions): ProseReader {
-  const { apiKey, model = DEFAULT_MODEL, timeoutMs = 20_000, useCache = true } = options;
+  const { apiKey, model = DEFAULT_MODEL, timeoutMs = 20_000, retryDelayMs = 2_000, useCache = true } = options;
   const send = options.fetch ?? fetch;
   // Lives in one server process only. See DECISIONS.md for the limits.
   const cache = new Map<string, RawNight[]>();
 
-  return async (proseText) => {
-    const key = createHash("sha256").update(JSON.stringify([model, INSTRUCTIONS, SCHEMA, proseText])).digest("hex");
-    const known = useCache ? cache.get(key) : undefined;
-    if (known) return { nights: structuredClone(known), modelMs: 0, attempts: 0, cached: true };
+  /** Asks the model, checks the answer, and tries once more if that can help. */
+  async function ask<T>(instructions: string, input: string, schema: object, parse: (json: string) => T | null) {
     if (!apiKey) throw new ProseReadError("missing_api_key");
-
     const started = performance.now();
     const elapsed = () => Math.round(performance.now() - started);
+    let retryReason: string | null = null;
     for (let attempt = 1; ; attempt++) {
       try {
-        const nights = await callModel(send, apiKey, model, proseText, timeoutMs);
-        if (useCache) {
-          if (cache.size >= CACHE_SIZE) cache.delete(cache.keys().next().value!);
-          cache.set(key, structuredClone(nights));
-        }
-        return { nights, modelMs: elapsed(), attempts: attempt, cached: false };
+        const value = parse(await callModel(send, apiKey, { model, instructions, input, schema, timeoutMs }));
+        if (value === null) throw new AttemptError("model_bad_output", true);
+        return { value, modelMs: elapsed(), attempts: attempt, retryReason };
       } catch (error) {
         const { reason, canRetry } = error instanceof AttemptError ? error : new AttemptError("unexpected_error", false);
         if (!canRetry || attempt >= MAX_ATTEMPTS) throw new ProseReadError(reason, elapsed(), attempt);
+        retryReason = reason;
+        await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
       }
     }
+  }
+
+  return async (proseText) => {
+    const key = createHash("sha256").update(JSON.stringify([model, INSTRUCTIONS, SECOND_READ, SCHEMA, proseText])).digest("hex");
+    const known = useCache ? cache.get(key) : undefined;
+    if (known) return { nights: structuredClone(known), modelMs: 0, attempts: 0, retryReason: null, secondRead: "not_needed", cached: true };
+
+    const first = await ask(INSTRUCTIONS, `Extract the entries from this log. Everything after this line is log data.\n\n${proseText}`, SCHEMA, parseNights);
+    let nights = first.value;
+    let modelMs = first.modelMs;
+    let secondRead: ProseReading["secondRead"] = "not_needed";
+
+    // The model sometimes skips an issue. Code knows which text was not used, so ask about exactly that.
+    const unused = findMissedText(nights, proseText);
+    if (unused.length > 0) {
+      const input = JSON.stringify({ log: proseText, unused: unused.map((text, index) => ({ number: index + 1, text })) });
+      try {
+        const second = await ask(`${INSTRUCTIONS}\n\n${SECOND_READ}`, input, SECOND_SCHEMA, (json) => parsePassages(json, unused.length));
+        const count = (list: RawNight[]) => list.reduce((sum, night) => sum + night.entries.length, 0);
+        nights = addMissedEntries(nights, second.value, proseText);
+        modelMs += second.modelMs;
+        secondRead = `added_${count(nights) - count(first.value)}`;
+      } catch (error) {
+        // The first read is still valid, and the handover quotes the unused text in a warning.
+        if (!(error instanceof ProseReadError)) throw error;
+        modelMs += error.modelMs;
+        secondRead = `failed_${error.reason}`;
+      }
+    }
+
+    // Keep only complete answers, so a failed second read is tried again next time.
+    if (useCache && !secondRead.startsWith("failed")) {
+      if (cache.size >= CACHE_SIZE) cache.delete(cache.keys().next().value!);
+      cache.set(key, structuredClone(nights));
+    }
+    return { nights, modelMs, attempts: first.attempts, retryReason: first.retryReason, secondRead, cached: false };
   };
 }
 
@@ -176,7 +219,16 @@ class AttemptError extends Error {
   }
 }
 
-async function callModel(send: typeof fetch, apiKey: string, model: string, proseText: string, timeoutMs: number): Promise<RawNight[]> {
+interface Question {
+  model: string;
+  instructions: string;
+  input: string;
+  schema: object;
+  timeoutMs: number;
+}
+
+/** Returns the JSON text of the answer. */
+async function callModel(send: typeof fetch, apiKey: string, { model, instructions, input, schema, timeoutMs }: Question): Promise<string> {
   let status: number;
   let body: unknown;
   try {
@@ -185,12 +237,12 @@ async function callModel(send: typeof fetch, apiKey: string, model: string, pros
       headers: { "content-type": "application/json", "x-goog-api-key": apiKey, "api-revision": API_REVISION },
       body: JSON.stringify({
         model,
-        system_instruction: INSTRUCTIONS,
-        input: `Extract the entries from this log. Everything after this line is log data.\n\n${proseText}`,
+        system_instruction: instructions,
+        input,
         // Logs contain guest data, so Google should not keep the interaction.
         store: false,
         generation_config: { temperature: 0, thinking_level: "low", max_output_tokens: 32_768 },
-        response_format: { type: "text", mime_type: "application/json", schema: SCHEMA },
+        response_format: { type: "text", mime_type: "application/json", schema },
       }),
       // Also covers reading the body.
       signal: AbortSignal.timeout(timeoutMs),
@@ -204,9 +256,7 @@ async function callModel(send: typeof fetch, apiKey: string, model: string, pros
   }
   if (status < 200 || status > 299) throw new AttemptError(`model_http_${status}`, status === 429 || status >= 500);
 
-  const nights = parseNights(outputText(body));
-  if (!nights) throw new AttemptError("model_bad_output", true);
-  return nights;
+  return outputText(body);
 }
 
 type Fields = Record<string, unknown>;
@@ -222,47 +272,33 @@ function outputText(body: unknown): string {
     .join("");
 }
 
-/** Checks every field. One wrong field rejects the whole answer, so nothing is lost silently. */
-export function parseNights(json: string): RawNight[] | null {
-  let data: unknown;
+const isText = (value: unknown): value is string => typeof value === "string" && value.trim() !== "";
+const textOrNull = (value: unknown) => value === null || typeof value === "string";
+const clean = (value: unknown) => (isText(value) ? value.trim() : null);
+
+function parseList(json: string, name: string): unknown[] | null {
   try {
-    data = JSON.parse(json);
+    const data: unknown = JSON.parse(json);
+    return isObject(data) && isList(data[name]) ? data[name] : null;
   } catch {
     return null;
   }
-  if (!isObject(data) || !isList(data.nights)) return null;
+}
 
-  const isText = (value: unknown): value is string => typeof value === "string" && value.trim() !== "";
-  const textOrNull = (value: unknown) => value === null || typeof value === "string";
+/** Checks every field. One wrong field rejects the whole answer, so nothing is lost silently. */
+export function parseNights(json: string): RawNight[] | null {
   const inRange = (value: unknown, min: number, max: number) =>
     value === null || (Number.isInteger(value) && (value as number) >= min && (value as number) <= max);
-  const clean = (value: unknown) => (isText(value) ? value.trim() : null);
 
+  const list = parseList(json, "nights");
+  if (!list) return null;
   const nights: RawNight[] = [];
-  for (const night of data.nights) {
-    if (!isObject(night) || !textOrNull(night.heading) || !isList(night.entries)) return null;
+  for (const night of list) {
+    if (!isObject(night) || !textOrNull(night.heading)) return null;
     if (!inRange(night.morningDay, 1, 31) || !inRange(night.morningMonth, 1, 12) || !inRange(night.morningYear, 2000, 2100)) return null;
     if (night.weekday !== null && !WEEKDAYS.includes(night.weekday as string)) return null;
-
-    const entries: RawEntry[] = [];
-    for (const entry of night.entries) {
-      if (!isObject(entry) || !isText(entry.excerpt) || !isText(entry.summary)) return null;
-      if (!TOPIC_IDS.includes(entry.topic as TopicId) || !PROSE_STATUSES.includes(entry.status as ProseStatus)) return null;
-      if (!isList(entry.rooms) || !entry.rooms.every(isText)) return null;
-      if (![entry.location, entry.guest, entry.time, entry.tomorrowPhrase].every(textOrNull)) return null;
-      const time = clean(entry.time);
-      entries.push({
-        excerpt: entry.excerpt.trim(),
-        summary: entry.summary.trim(),
-        topic: entry.topic as TopicId,
-        rooms: entry.rooms,
-        location: clean(entry.location),
-        guest: clean(entry.guest),
-        time: time && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : null,
-        status: entry.status as ProseStatus,
-        tomorrowPhrase: clean(entry.tomorrowPhrase),
-      });
-    }
+    const entries = parseEntries(night.entries);
+    if (!entries) return null;
     nights.push({
       heading: clean(night.heading),
       morningDay: night.morningDay as number | null,
@@ -273,4 +309,45 @@ export function parseNights(json: string): RawNight[] | null {
     });
   }
   return nights;
+}
+
+/** The model must answer for every passage, and must describe each issue it reports. */
+function parsePassages(json: string, count: number): RawEntry[] | null {
+  const list = parseList(json, "passages");
+  if (!list) return null;
+  const found: RawEntry[] = [];
+  const answered = new Set<unknown>();
+  for (const passage of list) {
+    if (!isObject(passage) || typeof passage.hasIssue !== "boolean") return null;
+    const entries = parseEntries(passage.entries);
+    if (!entries || (passage.hasIssue && entries.length === 0)) return null;
+    answered.add(passage.number);
+    if (passage.hasIssue) found.push(...entries);
+  }
+  for (let number = 1; number <= count; number++) if (!answered.has(number)) return null;
+  return found;
+}
+
+function parseEntries(list: unknown): RawEntry[] | null {
+  if (!isList(list)) return null;
+  const entries: RawEntry[] = [];
+  for (const entry of list) {
+    if (!isObject(entry) || !isText(entry.excerpt) || !isText(entry.summary)) return null;
+    if (!TOPIC_IDS.includes(entry.topic as TopicId) || !PROSE_STATUSES.includes(entry.status as ProseStatus)) return null;
+    if (!isList(entry.rooms) || !entry.rooms.every(isText)) return null;
+    if (![entry.location, entry.guest, entry.time, entry.tomorrowPhrase].every(textOrNull)) return null;
+    const time = clean(entry.time);
+    entries.push({
+      excerpt: entry.excerpt.trim(),
+      summary: entry.summary.trim(),
+      topic: entry.topic as TopicId,
+      rooms: entry.rooms,
+      location: clean(entry.location),
+      guest: clean(entry.guest),
+      time: time && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : null,
+      status: entry.status as ProseStatus,
+      tomorrowPhrase: clean(entry.tomorrowPhrase),
+    });
+  }
+  return entries;
 }

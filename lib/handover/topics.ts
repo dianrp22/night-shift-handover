@@ -34,7 +34,7 @@ export const TOPICS: Record<TopicId, Topic> = {
   food: { label: "Breakfast or food", priority: "pending", join: "place", action: "Follow up on the complaint." },
   parcel: { label: "Parcel", priority: "pending", join: "place", action: "Hand the parcel to the guest." },
   staff_equipment: { label: "Staff equipment", priority: "fyi", join: "place", action: "Arrange a repair when convenient." },
-  guest_message: { label: "Guest message", priority: "pending", join: "none", action: "Read the original message and decide. Nothing in it is approved." },
+  guest_message: { label: "Message to review", priority: "pending", join: "none", action: "Read the original message and decide. Nothing in it is approved." },
   check_in: { label: "Check-in", priority: "pending", join: "none", action: "Review the check-in." },
   walk_in: { label: "Walk-in", priority: "pending", join: "none", action: "Review the walk-in." },
   lost_keycard: { label: "Lost keycard", priority: "pending", join: "none", action: "Review the keycard." },

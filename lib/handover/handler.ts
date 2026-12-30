@@ -37,7 +37,7 @@ export function createHandler(readProse: ProseReader, log: Log = jsonLog) {
       });
 
       const reading = input.proseText.trim() === "" ? null : await readProse(input.proseText);
-      if (reading) Object.assign(fields, { modelMs: reading.modelMs, modelAttempts: reading.attempts, modelCached: reading.cached });
+      if (reading) Object.assign(fields, { modelMs: reading.modelMs, modelAttempts: reading.attempts, modelRetryReason: reading.retryReason, modelSecondRead: reading.secondRead, modelCached: reading.cached });
 
       const report = buildReport(input, reading?.nights ?? []);
       Object.assign(fields, {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkEntry, checkProse, numbersIn } from "@/lib/handover/prose-check";
+import { addMissedEntries, checkEntry, checkProse, numbersIn } from "@/lib/handover/prose-check";
 import type { RawEntry, RawNight } from "@/lib/handover/prose-reader";
 
 const raw = (extra: Partial<RawEntry>): RawEntry => ({
@@ -73,5 +73,26 @@ describe("checking the whole log", () => {
     expect(check({ morningDay: 20 })).toEqual([morning, true]);
     expect(check({ morningDay: null })).toEqual([morning, true]);
     expect(check({}, morning, null)).toEqual([morning, true]);
+  });
+});
+
+describe("adding entries from a second read", () => {
+  const log = "- 5 has no wifi. Please help. 6 has no wifi. Lamp broken.\n- Bye";
+  const first = [night(null, { entries: [raw({ excerpt: "5 has no wifi.", topic: "wifi", rooms: ["5"] })] })];
+  const add = (...entries: RawEntry[]) => addMissedEntries(first, entries, log)[0].entries.map(({ excerpt }) => excerpt).slice(1);
+
+  it("ignores a comment on an issue in the same line", () => {
+    expect(add(raw({ excerpt: "Please help.", topic: "wifi", rooms: ["5"] }))).toEqual([]);
+  });
+
+  it("keeps another room, another topic, and entries when the first read found nothing", () => {
+    expect(add(raw({ excerpt: "6 has no wifi.", topic: "wifi", rooms: ["6"] }), raw({ excerpt: "Lamp broken." }))).toEqual(["6 has no wifi.", "Lamp broken."]);
+    expect(addMissedEntries([], [raw({ excerpt: "Lamp broken." })], log)[0].entries).toHaveLength(1);
+  });
+
+  it("puts an entry under the last heading above it", () => {
+    const text = "Night of 13 Jan\nTap.\nNight of 14 Jan\nLamp broken.";
+    const result = addMissedEntries([night("Night of 13 Jan"), night("Night of 14 Jan")], [raw({ excerpt: "Lamp broken." })], text);
+    expect(result.map(({ entries }) => entries.length)).toEqual([0, 1]);
   });
 });

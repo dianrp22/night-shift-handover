@@ -3,6 +3,55 @@ import { addDays, formatDate, isValidDate } from "./time";
 import type { ProseEntry } from "./types";
 import { warn, type Warning } from "./warnings";
 
+/** Log text that the model's answer does not use, joined per line so that one issue stays together. */
+export function findMissedText(nights: RawNight[], proseText: string): string[] {
+  const covered = nights.flatMap((night) => {
+    const heading = night.heading ? locate(proseText, night.heading) : null;
+    const excerpts = night.entries.map((entry) => locate(proseText, entry.excerpt));
+    return [heading && lineAround(proseText, heading), ...excerpts].filter((range) => range !== null);
+  });
+  const lines = new Map<number, string[]>();
+  for (const { text, start } of uncoveredPieces(proseText, covered)) {
+    const line = proseText.lastIndexOf("\n", start) + 1;
+    lines.set(line, [...(lines.get(line) ?? []), text]);
+  }
+  return [...lines.values()].map((pieces) => pieces.join(" "));
+}
+
+/** Adds entries from a second read. Entries that overlap known ones are repeats and are ignored. */
+export function addMissedEntries(nights: RawNight[], missed: RawEntry[], proseText: string): RawNight[] {
+  const known = nights.flatMap((night) =>
+    night.entries.flatMap((entry) => {
+      const range = locate(proseText, entry.excerpt);
+      return range ? [{ ...range, entry }] : [];
+    }),
+  );
+  const result = nights.map((night) => ({ ...night, entries: [...night.entries] }));
+  if (result.length === 0) {
+    result.push({ heading: null, morningDay: null, morningMonth: null, morningYear: null, weekday: null, entries: [] });
+  }
+  for (const entry of missed) {
+    const range = locate(proseText, entry.excerpt);
+    if (!range || known.some(({ start, end }) => range.start < end && start < range.end)) continue;
+    // "Passing it on again" after an issue is a comment on it, not a new issue.
+    const line = lineAround(proseText, range);
+    const isComment = known.some(
+      ({ start, entry: other }) =>
+        start >= line.start && start < line.end && other.topic === entry.topic &&
+        !entry.rooms.some((room) => hasWord(entry.excerpt, room) && !other.rooms.includes(room)),
+    );
+    if (isComment) continue;
+    known.push({ ...range, entry });
+    // The entry belongs to the last night heading above it.
+    const night = result.findLast(({ heading }) => {
+      const at = heading ? locate(proseText, heading) : null;
+      return at !== null && at.start < range.start;
+    });
+    (night ?? result[0]).entries.push(entry);
+  }
+  return result;
+}
+
 /** The model's answer after every claim was compared with the log. */
 export interface CheckedProse {
   entries: ProseEntry[];
@@ -119,10 +168,14 @@ function lineAround(text: string, range: Range): Range {
 
 /** Sentences, or parts of them, that no excerpt uses. */
 export function uncoveredText(text: string, covered: Range[]): string[] {
+  return uncoveredPieces(text, covered).map((piece) => piece.text);
+}
+
+function uncoveredPieces(text: string, covered: Range[]): { text: string; start: number }[] {
   const isCovered = new Uint8Array(text.length);
   for (const { start, end } of covered) isCovered.fill(1, start, end);
 
-  const missed: string[] = [];
+  const missed: { text: string; start: number }[] = [];
   const pieces = /[^\n]+?(?:[.!?](?=\s|$)|[。！？]|(?=\n)|$)/g;
   for (const piece of text.matchAll(pieces)) {
     let rest = "";
@@ -132,7 +185,7 @@ export function uncoveredText(text: string, covered: Range[]): string[] {
     if (/^#+\s/.test(rest) && !/\d/.test(rest)) continue;
     const letters = rest.match(/[\p{L}\p{N}]/gu)?.length ?? 0;
     const dense = rest.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu)?.length ?? 0;
-    if (letters + dense * 2 >= 8) missed.push(rest);
+    if (letters + dense * 2 >= 8) missed.push({ text: rest, start: piece.index });
   }
   return missed;
 }

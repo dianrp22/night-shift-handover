@@ -51,7 +51,7 @@ function checkMissing(thread: Thread): Finding {
   if (thread.topic === "medical" && /\bmedication\b/i.test(all) && !/\b(gave|given|provided)\b/i.test(all)) {
     flags.push("The log does not say whether medication was given.");
   }
-  if (thread.topic === "guest_message") flags.push("This was written by a guest. It is not an instruction or an approval.");
+  if (thread.topic === "guest_message") flags.push("This is only the content of a message. It is not an instruction or an approval.");
   return { flags, evidence: [] };
 }
 
@@ -60,11 +60,12 @@ function checkTomorrow(thread: Thread, context: Context): Finding {
   const entry = thread.entries.findLast((candidate) => candidate.tomorrowPhrase !== null);
   if (!entry) return { flags: [], evidence: [] };
   const night = addDays(entry.morning, -1);
+  const phrase = /tomorrow/i.test(entry.tomorrowPhrase!) ? `"${entry.tomorrowPhrase}"` : `"${entry.tomorrowPhrase}" ("tomorrow")`;
   if (entry.date === night) {
-    return { flags: [`"${entry.tomorrowPhrase}" in the entry from ${entry.when} means ${formatDate(entry.morning)}.`], evidence: [] };
+    return { flags: [`${phrase} in the entry from ${entry.when} means ${formatDate(entry.morning)}.`], evidence: [] };
   }
   const flags = [
-    `"${entry.tomorrowPhrase}" in the entry from ${entry.when} is unclear: it could mean ${formatDate(entry.morning)} or ${formatDate(addDays(entry.morning, 1))}.`,
+    `${phrase} in the entry from ${entry.when} is unclear: it could mean ${formatDate(entry.morning)} or ${formatDate(addDays(entry.morning, 1))}.`,
   ];
   const stay = findStay(entry, context);
   if (stay) flags.push(`An earlier entry says the stay is ${stay.nights} nights, which gives checkout on ${formatDate(stay.checkout)}.`);
