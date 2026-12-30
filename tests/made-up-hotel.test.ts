@@ -54,6 +54,14 @@ describe("joining", () => {
     expect(result.warnings.join(" ")).toMatch(/may be about the same issue/);
   });
 
+  it("gives one warning per entry, also for a very large feed", () => {
+    const many = Array.from({ length: 2_000 }, () => leak("2027-01-13T01:00", "Leak somewhere."));
+    const result = build("2027-01-13", many);
+    expect(result.items).toHaveLength(2_000);
+    expect(result.warnings).toHaveLength(1_999);
+    expect(result.warnings.at(-1)).toMatch(/1994 other issues/);
+  });
+
   it("does not join other rooms, other topics, or a nearby room", () => {
     const result = build("2027-01-12", [
       event("2027-01-12T01:00", "Aircon broken.", { room: "5" }),

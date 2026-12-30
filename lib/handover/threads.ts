@@ -22,7 +22,7 @@ const REFERS_BACK = /\b(re:|regarding|update|again|still|follow(ing)?[- ]up|recu
 
 export function buildThreads(entries: Entry[]): { threads: Thread[]; warnings: Warning[] } {
   const threads: Thread[] = [];
-  const unclear: { a: Thread; b: Thread; warning: string }[] = [];
+  const unclear: { entry: Entry; created: Thread; others: Thread[] }[] = [];
   const sorted = [...entries].sort((a, b) => a.sortAt - b.sortAt || (a.id < b.id ? -1 : 1));
 
   for (const entry of sorted) {
@@ -36,19 +36,15 @@ export function buildThreads(entries: Entry[]): { threads: Thread[]; warnings: W
     }
     const created: Thread = { topic: entry.topic, topicKey: entry.topicKey, entries: [], isOpen: false, openRooms: [], closedMorning: null, flags: [] };
     addEntry(created, entry);
-    for (const { thread, match } of matches) {
-      if (match !== "unsure") continue;
-      const ids = thread.entries.map(({ id }) => id).join(", ");
-      unclear.push({
-        a: thread,
-        b: created,
-        warning: `${TOPICS[entry.topic].label}: ${ids} and ${entry.id} may be about the same issue. They are kept separate because the logs do not make it clear.`,
-      });
-    }
+    const others = matches.filter(({ match }) => match === "unsure").map(({ thread }) => thread);
+    if (others.length > 0) unclear.push({ entry, created, others });
     threads.push(created);
   }
   // Two finished issues need no attention, even if they are related.
-  const warnings = unclear.filter(({ a, b }) => a.isOpen || b.isOpen).map(({ warning }) => warn("possible_same_issue", warning));
+  const warnings = unclear.flatMap(({ entry, created, others }) => {
+    const relevant = others.filter((other) => other.isOpen || created.isOpen);
+    return relevant.length > 0 ? [unclearWarning(entry, relevant)] : [];
+  });
   return { threads, warnings };
 }
 
@@ -116,4 +112,14 @@ function addEntry(thread: Thread, entry: Entry): void {
   if (thread.openRooms.length > 0) return;
   if (thread.isOpen || earlier.length === 0) thread.closedMorning = entry.morning;
   thread.isOpen = false;
+}
+
+/** One warning per entry, however many issues it could belong to. */
+function unclearWarning(entry: Entry, others: Thread[]): Warning {
+  const ids = others.slice(0, 5).flatMap((thread) => thread.entries.map(({ id }) => id));
+  const more = others.length > 5 ? ` and ${others.length - 5} other issues` : "";
+  return warn(
+    "possible_same_issue",
+    `${TOPICS[entry.topic].label}: ${ids.join(", ")}${more} and ${entry.id} may be about the same issue. They are kept separate because the logs do not make it clear.`,
+  );
 }
