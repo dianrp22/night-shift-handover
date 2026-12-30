@@ -47,5 +47,5 @@ GEMINI_MODEL=gemini-3.6-flash LIVE_PAUSE_MS=45000 npm run check:live -- sample
 ## Documents
 
 - [BRIEF.md](BRIEF.md): the assessment brief
-- [docs/expected-results.md](docs/expected-results.md): the reviewed results for 29 and 30 May 2026
+- [docs/expected-results.md](docs/expected-results.md): the reviewed results for 26 to 30 May 2026
 - [DECISIONS.md](DECISIONS.md): decisions and tradeoffs

@@ -2,9 +2,9 @@
 
 ## Time
 
-- Start: 30 December 2026, 10:12 WIB. Dian had read the brief and the data before this time.
-- Stop: 30 December 2026, 11:55 WIB
-- Total: 1 hours 43 minutes, within the 2-hour limit.
+- Session 1: 30 December 2026, 10:12 to 11:55 WIB, 1 hour 43 minutes. Dian had read the brief and the data before this time.
+- Session 2: 30 December 2026, 12:11 to 12:21 WIB, 10 minutes. We added the mornings of 26, 27 and 28 May.
+- Total: 1 hour 53 minutes, within the 2-hour limit. The break between the sessions is not counted.
 
 ## Status
 
@@ -12,7 +12,7 @@ Built: input checks, the 07:00 cut, joining across nights, state and priority ru
 
 ## Decisions so far
 
-- **Expected results first.** Claude drafted the results for 29 and 30 May from the data. Dian reviewed them, with help from a separate AI chat, and corrected room 312 before any code was written. See `docs/expected-results.md`.
+- **Expected results first.** Claude drafted the results for 29 and 30 May from the data. Dian reviewed them, with help from a separate AI chat, and corrected room 312 before any code was written. The lists for 26, 27 and 28 May were added in session 2 and committed before we ran the app for those mornings. Claude had already seen an earlier app result for 28 May, so that list is not fully independent. See `docs/expected-results.md`.
 - **Next.js on Vercel.** One project serves both the JSON endpoint and the browser view.
 - **Gemini only reads the free-text log.** Our own code decides state, priority, and which entries belong together, so repeated requests stay consistent.
 - **Model: `gemini-3.5-flash-lite`.** Google's docs list it as stable, with structured output supported and no shutdown date announced. Checked on 30 December 2026 at https://aistudio.google.com/docs/models/gemini-3.5-flash-lite.
@@ -71,7 +71,7 @@ A shared store such as Redis would fix the first three points, but needs rules f
 
 ## Browser page
 
-- The page uses the sample data and calls the same `POST /handover`. It lets the manager choose 29 or 30 May. It has no upload for other data.
+- The page uses the sample data and calls the same `POST /handover`. It lets the manager choose any morning from 26 to 30 May. The default is 30 May. It has no upload for other data.
 - Every choice or retry clears the old result first. An answer is shown only if it belongs to the latest request and to the selected morning.
 - Log text is inserted as plain text by React. No raw HTML is used.
 - Long warnings are collapsed to their first sentence, and the full text can be opened. Short warnings are listed first.
@@ -97,8 +97,9 @@ One JSON line per request: request ID, hotel, morning, entry counts, model time,
 - **Login and request rate limit.** Reviewers must be able to test the endpoint. There is only a size limit.
 - **Shared cache.** The in-memory cache was enough for this test. A shared one needs rules for keeping guest data.
 - **Upload on the page.** The page shows only the sample data. Other data can be sent to the API.
-- **More mornings on the page.** It offers only 29 and 30 May, because we reviewed the expected results only for those mornings. The API accepts other dates.
+- **Other mornings on the page.** It offers the five mornings in the sample data, 26 to 30 May. The API accepts other dates.
 - **Alerts.** A failed handover is logged, but nobody is told.
+- **Three unclear points have no flag.** On 26 May, `evt_0001` calls the check-in for 204 "smooth" although the passport was not scanned. On 27 May, no entry says if the passports for 205 and 309 were scanned. On 28 May, staff say 205 was empty "for a day or two", but the check-in was only the night before. They are listed in `docs/expected-results.md`.
 - **Some tests.** We did not test on a real phone, in Safari or Firefox, or with a screen reader. We checked phone widths in desktop Chrome only. We also did not test a log close to the 20,000 character limit with the real model.
 
 ## Where AI helped, and one claim we verified
@@ -117,9 +118,9 @@ Dian also ran `npm run check:live` on 30 December 2026 at 11:33 WIB. All 10 test
 
 ## Checks with the real model
 
-`npm run check:live` reads the sample log 3 times for each morning, without the cache, and compares every item with `docs/expected-results.md`.
+`npm run check:live` reads the sample log 3 times for each morning, without the cache, and compares every item with `docs/expected-results.md`. `LIVE_MORNINGS` can choose other mornings.
 
-What happened, in order (each round is 6 runs):
+What happened in session 1, in order (each round is 6 runs):
 
 1. 5 of 6 matched. One run missed the coffee machine. We added a prompt rule: issues can appear next to greetings and sign-offs.
 2. 6 of 6 matched.
@@ -136,6 +137,25 @@ The expected results were not changed during this work.
 A second live check uses a made-up log in Indonesian and English with an instruction inside. The instruction was not followed.
 
 These are small samples. The model can still miss an entry. The API key also has a low rate limit, which would not be enough for many hotels.
+
+### Session 2: all five mornings
+
+On 30 December 2026 we ran the real model without the cache, with 45 seconds between rounds. All 7 runs matched the reviewed lists.
+
+| Morning | Items | Runs matched |
+|---|---|---|
+| 26 May | 5 | 1 of 1 |
+| 27 May | 8 | 1 of 1 |
+| 28 May | 11 | 3 of 3 |
+| 29 May | 13 | 1 of 1 |
+| 30 May | 19 | 1 of 1 |
+
+The live page and API also gave the reviewed items for all five mornings.
+
+The new tests found problems that we fixed in the code, not in the expected results:
+
+- On 26 and 27 May, the "unused log text" warning quoted the log from the later night. Now text from a later night is never quoted.
+- Three kinds of unclear information had no flag: a guest moved "for the night", "in the morning" without a date, and missing check-in times.
 
 ### Comparison with a stronger model
 
