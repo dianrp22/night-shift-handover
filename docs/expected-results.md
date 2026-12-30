@@ -1,6 +1,6 @@
 # Expected results: 29 and 30 May 2026
 
-These lists were written by reading the sample data by hand, then reviewed, before any code existed. Tests should check against them. Wording may vary; priority, state, and sources should not.
+Claude drafted these lists from the sample data. Dian reviewed and corrected them before any code existed. Tests should check against them. Wording may vary; priority, state, and sources should not.
 
 ## Rules
 

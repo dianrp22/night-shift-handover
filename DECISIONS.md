@@ -2,13 +2,18 @@
 
 Work in progress. Sections marked "To do" are filled in as the work happens.
 
+## Time
+
+- Start: 30 December 2026, 10:12 WIB
+- Stop: to do
+
 ## Status
 
 Project setup only. No handover features are built yet.
 
 ## Decisions so far
 
-- **Expected results first.** We read the data by hand and agreed on the results for 29 and 30 May before writing code. See `docs/expected-results.md`.
+- **Expected results first.** Claude drafted the results for 29 and 30 May from the data. Dian reviewed and corrected them before any code was written. See `docs/expected-results.md`.
 - **Next.js on Vercel.** One project serves both the JSON endpoint and the browser view.
 - **Gemini only reads the free-text log.** Planned: our own code decides state, priority, and which entries belong together, so repeated requests stay consistent.
 - **Model: `gemini-3.5-flash-lite`.** Google's docs list it as stable, with structured output supported and no shutdown date announced. Checked on 30 December 2026 at https://aistudio.google.com/docs/models/gemini-3.5-flash-lite.
