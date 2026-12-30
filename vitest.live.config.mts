@@ -1,5 +1,8 @@
-import { mergeConfig } from "vitest/config";
-import base from "./vitest.config.mts";
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vitest/config";
 
 // Calls the real model and costs money. Run with: npm run check:live
-export default { ...mergeConfig(base, {}), test: { environment: "node", include: ["tests/live/*.live.ts"], testTimeout: 60_000 } };
+export default defineConfig({
+  resolve: { alias: { "@": fileURLToPath(new URL(".", import.meta.url)) } },
+  test: { environment: "node", include: ["tests/live/*.live.ts"], testTimeout: 60_000, maxConcurrency: 2, fileParallelism: false },
+});

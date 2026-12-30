@@ -17,7 +17,7 @@ it.concurrent.each(RUNS.flatMap((run) => DAYS.map((day) => ({ run, day }))))("ru
   const handover = buildHandover(request, reading.nights);
   const found = differences(expectedRows(day), actualRows(handover));
   const report = [
-    `=== run ${run}, ${day} May: ${handover.items.length} items, ${reading.modelMs} ms, ${reading.attempts} attempt(s), ${found.length} difference(s)`,
+    `=== run ${run}, ${day} May: ${handover.items.length} items, ${reading.modelMs} ms, ${reading.attempts} attempt(s)${reading.retryReason ? ` (${reading.retryReason})` : ""}, second read ${reading.secondRead}, ${found.length} difference(s)`,
     ...found.map((line) => `  ${line}`),
     ...handover.warnings.map((line) => `  warning: ${line}`),
   ];
