@@ -17,7 +17,7 @@ interface Finding {
 
 /** Finds missing, unclear, and conflicting information in an open issue. */
 export function findFlags(thread: Thread, context: Context): Finding {
-  const findings = [checkMissing(thread), checkTomorrow(thread, context), checkPassedTime(thread, context)];
+  const findings = [checkMissing(thread), checkTomorrow(thread, context), checkInTheMorning(thread), checkMovedGuest(thread), checkPassedTime(thread, context)];
   if (thread.topic === "immigration") findings.push(checkPassports(thread, context));
   if (thread.topic === "occupancy") findings.push(checkOccupancy(thread, context));
   return {
@@ -72,6 +72,27 @@ function checkTomorrow(thread: Thread, context: Context): Finding {
   return { flags, evidence: stay ? [stay.entry] : [] };
 }
 
+/** After midnight, "in the morning" names no date. Only the latest entry matters: later ones replace the plan. */
+function checkInTheMorning(thread: Thread): Finding {
+  const last = thread.entries[thread.entries.length - 1];
+  const isUnclear = last.date === last.morning && /\bin the morning\b/i.test(last.summary);
+  return {
+    flags: isUnclear ? [`"in the morning" in the entry from ${last.when} has no date. It probably means ${formatDate(last.morning)}.`] : [],
+    evidence: [],
+  };
+}
+
+/** A guest was moved for one night, and no later entry mentions the new room. */
+function checkMovedGuest(thread: Thread): Finding {
+  const flags = thread.entries.flatMap((entry, index) => {
+    const room = /\bmoved to (?:room )?([A-Z]?-?\d{1,5}[A-Z]?) for the night\b/i.exec(entry.summary)?.[1];
+    if (!room) return [];
+    const isMentionedLater = thread.entries.slice(index + 1).some((later) => new RegExp(`(?<![A-Za-z0-9])${room}(?![A-Za-z0-9])`, "i").test(later.source));
+    return isMentionedLater ? [] : [`The guest was moved to room ${room} "for the night" (${entry.when}). It is not recorded where the guest stays after that.`];
+  });
+  return { flags, evidence: [] };
+}
+
 /** A planned time such as "leaving 05:30" that passed without an update. */
 function checkPassedTime(thread: Thread, context: Context): Finding {
   const last = thread.entries[thread.entries.length - 1];
@@ -105,7 +126,10 @@ function checkPassports(thread: Thread, context: Context): Finding {
       flags.push(`Another check-in to room ${room} was logged (${later.when}). It is not recorded whether that passport was scanned.`);
       evidence.push(later);
     }
-    if (!hours) continue;
+    if (!hours) {
+      if (!before) unknown.push(room);
+      continue;
+    }
     const limit = Number(hours) * 3_600_000;
     if (before) {
       evidence.push(before);
@@ -115,7 +139,8 @@ function checkPassports(thread: Thread, context: Context): Finding {
     }
   }
   if (overdue.length) flags.push(`Past the ${hours}-hour deadline: room ${overdue.join(", ")}.`);
-  if (unknown.length) {
+  if (unknown.length && !hours) flags.push(`Check-in time is not recorded for room ${unknown.join(", ")}.`);
+  if (unknown.length && hours) {
     flags.push(`Check-in time is not recorded for room ${unknown.join(", ")}. First reported more than ${hours} hours ago, so probably past the deadline.`);
   }
   return { flags, evidence };
