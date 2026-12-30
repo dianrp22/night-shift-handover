@@ -26,6 +26,16 @@ export function findFlags(thread: Thread, context: Context): Finding {
   };
 }
 
+/** An entry left a decision to someone else, but a later entry says it was simply done. */
+export function findSkippedDecision(thread: Thread): string[] {
+  const left = thread.entries.findIndex(
+    (entry) => entry.isOpen && /\b(leaving|left|leave)\b.{0,30}\b(to decide|decision)\b|\bawaiting (a )?decision\b/i.test(entry.summary),
+  );
+  const done = left === -1 ? undefined : thread.entries.slice(left + 1).find((entry) => !entry.isOpen);
+  if (!done) return [];
+  return [`The entry from ${thread.entries[left].when} left the decision to others, but the entry from ${done.when} says it was already done. No decision is recorded.`];
+}
+
 function checkMissing(thread: Thread): Finding {
   const flags: string[] = [];
   const last = thread.entries[thread.entries.length - 1];

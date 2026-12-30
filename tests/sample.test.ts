@@ -66,6 +66,17 @@ describe("sample data", () => {
     expect(find(may29, "Room 312").flags.join(" ")).toMatch(/settled, but a later entry raises it again.*not verified/);
   });
 
+  it("says that the 312 charge was made although the decision was left open", () => {
+    for (const result of [may29, may30]) {
+      expect(find(result, "Room 312").flags.join(" ")).toMatch(/27 May 02:30 left the decision to others.*already done/);
+    }
+  });
+
+  it("explains room 204 on 29 May, although the latest passport entry does not name it", () => {
+    expect(find(may29, "Rooms 204, 207, 210, 211").text).toMatch(/Also open: room 204 \(26 May 00:35\): Passport not scanned/);
+    expect(find(may30, "Rooms 204, 207, 210, 211").text).not.toContain("Also open");
+  });
+
   it("says when there is no update", () => {
     for (const room of ["Room 208", "Room 220", "Room 301"]) expect(find(may30, room).text).toContain("No update recorded");
   });

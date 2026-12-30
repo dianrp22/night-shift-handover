@@ -1,5 +1,5 @@
 import { checkExcerpts, entryFromEvent, entryFromProse, type Entry } from "./entries";
-import { findFlags } from "./flags";
+import { findFlags, findSkippedDecision } from "./flags";
 import { buildThreads, type Thread } from "./threads";
 import { addDays } from "./time";
 import { TOPICS } from "./topics";
@@ -43,7 +43,8 @@ export function buildHandover(request: HandoverRequest, proseEntries: ProseEntry
       if (!state) return [];
       const { flags, evidence } = thread.isOpen
         ? findFlags(thread, { entries, morningDate, offset: hotel.timezone })
-        : { flags: thread.flags, evidence: [] };
+        : { flags: [...thread.flags], evidence: [] };
+      flags.push(...findSkippedDecision(thread));
       const used = [...new Set([...thread.entries, ...evidence])].sort((a, b) => a.sortAt - b.sortAt);
       sources.push(...used.map((entry): [string, { text: string }] => [entry.id, { text: entry.source }]));
       const item: HandoverItem = {
@@ -82,11 +83,24 @@ export function priorityOf(thread: Thread): Priority {
 function textOf(thread: Thread, state: State, morningDate: string): string {
   const last = thread.entries[thread.entries.length - 1];
   const isTonight = last.morning === morningDate;
-  const summary = last.summary.trim();
-  const ending = /[.!?。！？\]]$/.test(summary) ? "" : ".";
-  const logged = `${isTonight ? "Tonight" : "Last entry"} (${last.when}): ${summary}${ending}`;
+  const logged = `${isTonight ? "Tonight" : "Last entry"} (${last.when}): ${withFullStop(last.summary)}`;
   const noUpdate = state === "still_open" && !isTonight ? " No update recorded since." : "";
-  return `${placeLabel(thread)} – ${TOPICS[thread.topic].label}. ${logged}${noUpdate}`;
+  return `${placeLabel(thread)} – ${TOPICS[thread.topic].label}. ${logged}${noUpdate}${otherRooms(thread, last)}`;
+}
+
+/** Explains open rooms that the latest entry does not mention. */
+function otherRooms(thread: Thread, last: Entry): string {
+  const missing = thread.openRooms.filter((room) => !last.place.rooms.includes(room));
+  const entries = missing.map((room) => thread.entries.findLast((entry) => entry.place.rooms.includes(room)));
+  return [...new Set(entries)]
+    .filter((entry) => entry !== undefined)
+    .map((entry) => ` Also open: room ${entry.place.rooms.filter((room) => missing.includes(room)).join(", ")} (${entry.when}): ${withFullStop(entry.summary)}`)
+    .join("");
+}
+
+function withFullStop(text: string): string {
+  const trimmed = text.trim();
+  return /[.!?。！？\]]$/.test(trimmed) ? trimmed : `${trimmed}.`;
 }
 
 function placeLabel(thread: Thread): string {
