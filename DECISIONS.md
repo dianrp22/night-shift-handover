@@ -5,7 +5,7 @@
 - Session 1: 30 December 2026, 10:12 to 11:55 WIB, 1 hour 43 minutes. Dian had read the brief and the data before this time.
 - Session 2: 30 December 2026, 12:11 to 12:21 WIB, 10 minutes. We added the mornings of 26, 27 and 28 May.
 - Session 3: 30 December 2026, 12:43 to 12:47 WIB, 4 minutes. Final check and small text edits in the docs. No app code changed.
-- Total: 1 hour 57 minutes, within the 2-hour limit. The breaks between the sessions are not counted.
+- Total: 1 hour 57 minutes in these three sessions. From the first start to the last session's end it was 2 hours 35 minutes. Dian used part of the breaks to review the page and the wording with a separate AI chat, so the real work time is between these two numbers and probably over 2 hours.
 
 ## Status
 
