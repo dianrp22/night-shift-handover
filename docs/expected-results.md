@@ -1,6 +1,10 @@
-# Expected results: 29 and 30 May 2026
+# Expected results: 26 to 30 May 2026
 
-Claude drafted these lists from the sample data. Dian reviewed and corrected them before any code existed. Tests should check against them. Wording may vary; priority, state, and sources should not.
+**29 and 30 May:** Claude drafted these lists from the sample data. Dian reviewed and corrected them before any code existed.
+
+**26, 27 and 28 May:** added later, when the app already existed. Claude drafted them from the sample data without running the app, and Dian reviewed them with a separate AI chat. They were committed before the app was run for these mornings, with one exception: Claude had seen an earlier app result for 28 May, made with hand-written log entries. So the 28 May list is not fully independent.
+
+Tests should check against them. Wording may vary; priority, state, and sources should not.
 
 ## Rules
 
@@ -26,7 +30,46 @@ Claude drafted these lists from the sample data. Dian reviewed and corrected the
 | P-208 | Room 208 safe will not open (Chinese) |
 | P-coffee | Back-office coffee machine |
 
-⚠️ means the item must flag something unclear. See "What must be flagged".
+⚠️ means the item must flag something unclear. See the sections about unclear information below.
+
+## Morning of 26 May 2026 (5 items)
+
+| Item | Priority | State | Sources | Reason |
+|---|---|---|---|---|
+| 204: passport not scanned or submitted ⚠️ | act | new_tonight | 0003 | Required reporting is not done |
+| 112: aircon not cooling, room out of order ⚠️ | pending | new_tonight | 0002 | Needs repair, but the guest was moved to 115 |
+| 204: late check-in, deposit taken | fyi | new_tonight | 0001 | Finished tonight |
+| 207: noise from 210, stopped | fyi | new_tonight | 0004 | Finished tonight |
+| 118: lost keycard, replaced | fyi | new_tonight | 0005 | Finished tonight |
+
+## Morning of 27 May 2026 (8 items)
+
+| Item | Priority | State | Sources | Reason |
+|---|---|---|---|---|
+| Passports not submitted: 204, 207, 210, 211 ⚠️ | act | still_open | 0003, 0009 | Started with 204 the night before; three rooms added tonight |
+| 309: SGD 100 deposit not collected ⚠️ | act | new_tonight | 0007 | Card declined; guest says he will settle in the morning |
+| Leak in 2nd floor corridor near 215 | act | new_tonight | 0008 | Active leak, maintenance not reached |
+| 312: no-show, decide about the 1-night charge | pending | new_tonight | 0010 | The decision was left to the morning team |
+| 309: confirm booking name with OTA | pending | new_tonight | 0006 | Name did not match, but entry was allowed after checks |
+| 112: aircon, no update recorded | pending | still_open | 0002 | Still needs repair |
+| 205: check-in for 4 nights, deposit taken | fyi | new_tonight | 0024 | Finished tonight |
+| Walk-in turned away, hotel full ⚠️ | fyi | new_tonight | 0011 | Finished tonight |
+
+## Morning of 28 May 2026 (11 items)
+
+| Item | Priority | State | Sources | Reason |
+|---|---|---|---|---|
+| Passports not submitted: 204, 207, 210, 211, no update recorded ⚠️ | act | still_open | 0003, 0009, P-210 | Nothing says they were submitted |
+| 309: deposit still not collected | act | still_open | 0007, P-309 | Still no deposit on file |
+| Leak near 215 got worse | act | still_open | 0008, P-leak | Carpet soaked, nobody came |
+| 208: safe will not open, passport and cash inside ⚠️ | act | new_tonight | P-208 | The guest must leave for a flight |
+| 205: system says in-house, but room looks empty ⚠️ | act | new_tonight | 0024, P-205 | Needs checking before more billing |
+| 112: compressor part must be ordered | pending | still_open | 0002, P-112 | Repair will take a few days |
+| 309: confirm booking name with OTA, no update recorded | pending | still_open | 0006 | Nothing says it was confirmed |
+| 312: no-show fee charged ⚠️ | fyi | newly_resolved | 0010, P-312 | Staff charged it and called it settled |
+| Wifi dropping on an upper floor ⚠️ | fyi | new_tonight | P-wifi | Staff assumed it was solved |
+| Back-office coffee machine acting up | fyi | new_tonight | P-coffee | Staff call it a daytime problem |
+| 210: late check-in, deposit taken | fyi | new_tonight | P-210 | Finished tonight |
 
 ## Morning of 29 May 2026 (13 items)
 
@@ -70,7 +113,37 @@ Claude drafted these lists from the sample data. Dian reviewed and corrected the
 | Back-office coffee machine, no update recorded | fyi | still_open | P-coffee |
 | Leak near 215 fixed | fyi | resolved_earlier | 0008, P-leak, 0013 |
 
-## What must be flagged
+## What is unclear on 26, 27 and 28 May
+
+**26 May**
+
+- **204:** `0001` calls the check-in "smooth", but `0003` says the passport was not scanned.
+- **112:** the guest was moved to 115 "for the night". The next night is not explained.
+
+**27 May**
+
+- **Passports:** check-in times for 207, 210 and 211 are not recorded. 205 and 309 also checked in that night, but no entry says if their passports were scanned.
+- **309:** `0007` was written at 00:15, so "in the morning" probably means 27 May. The log gives no date.
+- **Walk-in:** the log says "hotel full" at 03:20, but the no-show for 312 was recorded at 02:30. It is not recorded if 312 could have been sold.
+
+**28 May**
+
+- **Passports:** a new guest checked in to 210. It is not recorded if that passport was scanned, or if the scanner worked.
+- **208:** "明天一早" ("early tomorrow") could mean 28 or 29 May.
+- **205:** an early checkout is possible, not confirmed. Staff say the room was empty "for a day or two", but the check-in was only on 26 May at 23:25.
+- **312:** `0010` left the decision to the morning team. It is not recorded who approved the charge.
+- **Wifi:** the room is unknown, and nothing confirms it was fixed.
+
+**All three mornings:** the 48-hour passport deadline and the 312 dispute appear only in later entries, so they must not be mentioned. The free-text log must not appear on 26 or 27 May.
+
+## Decisions for 26, 27 and 28 May
+
+1. **Passports on 27 May** are `still_open` for all four rooms, because the issue started with 204. The text must say that three rooms are new tonight.
+2. **312 on 28 May** is `fyi` with a clear flag, because staff recorded it as settled.
+3. **312 on 27 May** is `pending`, because no deadline is recorded.
+4. **"Hotel full" on 27 May** is only a note in this document. The app does not need to flag it, because the logs do not show a real conflict.
+
+## What must be flagged on 29 and 30 May
 
 - **Passports**
   - The 48-hour rule first appears in `0019` (30 May), so the 29 May handover must not mention it.
@@ -89,4 +162,6 @@ Claude drafted these lists from the sample data. Dian reviewed and corrected the
 
 ## Not listed as items
 
-`0004`, `0005`, and `0011` are old routine events. `0001` and P-210 are routine check-ins, used only as passport evidence.
+On 29 and 30 May: `0004`, `0005`, and `0011` are old routine events. `0001` and P-210 are routine check-ins, used only as passport evidence.
+
+`0001`, `0004` and `0005` are not listed after 26 May, and `0011` is not listed after 27 May. On 28 May, `0024` is only evidence for 205.
