@@ -5,6 +5,8 @@ import { createProseReader, DEFAULT_MODEL, parseNights, ProseReadError, type Raw
 import { actualRows, differences, expectedRows, proseLabel, readProjectFile } from "../fixtures/expected";
 import { SAMPLE_PROSE } from "../fixtures/sample-prose";
 
+// LIVE_MORNINGS sets the rounds, such as "28,26;28,27". Each round runs its mornings at the same time.
+const rounds = (process.env.LIVE_MORNINGS ?? "29,30;29,30;29,30").split(";").map((days, index) => ({ round: index + 1, days: days.split(",") }));
 // GEMINI_MODEL chooses the model. LIVE_PAUSE_MS waits between rounds to avoid the rate limit.
 const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
 const pauseMs = Number(process.env.LIVE_PAUSE_MS ?? 0);
@@ -42,12 +44,12 @@ function watchCalls() {
   return { seen, send };
 }
 
-describe.each([1, 2, 3])("round %i", (round) => {
+describe.each(rounds)("round $round", ({ round, days }) => {
   it("waits for the rate limit", { timeout: pauseMs + 1_000 }, async () => {
     if (round > 1) await new Promise((resolve) => setTimeout(resolve, pauseMs));
   });
 
-  it.concurrent.each(["29", "30"])("%s May", async (day) => {
+  it.concurrent.each(days)("%s May", async (day) => {
     const { seen, send } = watchCalls();
     // No cache: every run asks the real model.
     const read = createProseReader({ apiKey: process.env.GEMINI_API_KEY, model, fetch: send, useCache: false });
