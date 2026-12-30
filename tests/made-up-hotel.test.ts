@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { buildHandover } from "@/lib/handover/build";
-import type { HotelEvent, ProseEntry } from "@/lib/handover/types";
-import { event, prose, request } from "./fixtures/make";
+import type { HotelEvent } from "@/lib/handover/types";
+import { event, nightsOf, prose, request, type NightEntry } from "./fixtures/make";
 
-const build = (morning: string, events: HotelEvent[], entries: ProseEntry[] = []) =>
-  buildHandover(request(morning, events, entries), entries);
+const build = (morning: string, events: HotelEvent[], entries: NightEntry[] = []) =>
+  buildHandover(request(morning, events, entries), nightsOf(entries));
 const rows = (result: ReturnType<typeof build>) =>
   result.items.map(({ priority, state, refs }) => `${priority} ${state} ${refs.length}`);
 
@@ -120,7 +120,7 @@ describe("feed problems", () => {
 
   it("drops an entry whose excerpt is not in the log, and warns", () => {
     const made = prose("2027-01-12", "Room 5 is on fire.");
-    const result = buildHandover({ ...request("2027-01-12", []), proseText: "Quiet night." }, [made]);
+    const result = buildHandover({ ...request("2027-01-12", []), proseText: "Quiet night." }, nightsOf([made]));
     expect(result.items).toEqual([]);
     expect(result.warnings.join(" ")).toMatch(/excerpt is not in the log/);
   });

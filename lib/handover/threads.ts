@@ -2,6 +2,7 @@ import type { Entry } from "./entries";
 import { comparePlaces, type Match } from "./place";
 import { TOPICS } from "./topics";
 import type { TopicId } from "./types";
+import { warn, type Warning } from "./warnings";
 
 /** All entries about one issue, oldest first. */
 export interface Thread {
@@ -19,7 +20,7 @@ export interface Thread {
 /** The new entry says that it continues an older one. */
 const REFERS_BACK = /\b(re:|regarding|update|again|still|follow(ing)?[- ]up|recurring)/i;
 
-export function buildThreads(entries: Entry[]): { threads: Thread[]; warnings: string[] } {
+export function buildThreads(entries: Entry[]): { threads: Thread[]; warnings: Warning[] } {
   const threads: Thread[] = [];
   const unclear: { a: Thread; b: Thread; warning: string }[] = [];
   const sorted = [...entries].sort((a, b) => a.sortAt - b.sortAt || (a.id < b.id ? -1 : 1));
@@ -47,7 +48,7 @@ export function buildThreads(entries: Entry[]): { threads: Thread[]; warnings: s
     threads.push(created);
   }
   // Two finished issues need no attention, even if they are related.
-  const warnings = unclear.filter(({ a, b }) => a.isOpen || b.isOpen).map(({ warning }) => warning);
+  const warnings = unclear.filter(({ a, b }) => a.isOpen || b.isOpen).map(({ warning }) => warn("possible_same_issue", warning));
   return { threads, warnings };
 }
 

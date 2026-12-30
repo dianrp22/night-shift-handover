@@ -1,38 +1,17 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildHandover } from "@/lib/handover/build";
 import { parseRequest } from "@/lib/handover/input";
 import type { Handover } from "@/lib/handover/types";
-import { SAMPLE_PROSE } from "./fixtures/sample-prose";
+import { actualRows, differences, expectedRows, readProjectFile } from "./fixtures/expected";
+import { SAMPLE_NIGHTS } from "./fixtures/sample-prose";
 
-const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const data = JSON.parse(read("data/events.json"));
-const proseText = read("data/night-logs.md");
-const labels = Object.keys(SAMPLE_PROSE);
+const data = JSON.parse(readProjectFile("data/events.json"));
+const proseText = readProjectFile("data/night-logs.md");
 
 function handover(morningDate: string): Handover {
   const request = parseRequest({ hotel: data.hotel, events: data.events, proseText, morningDate });
-  return buildHandover(request, Object.values(SAMPLE_PROSE));
+  return buildHandover(request, SAMPLE_NIGHTS);
 }
-
-/** "evt_0003" becomes "0003" and "prose-1" becomes its label in the document. */
-const shortId = (id: string) => (id.startsWith("prose-") ? labels[Number(id.slice(6)) - 1] : id.replace("evt_", ""));
-
-/** Reads the reviewed table, so the document stays the single source of truth. */
-function expectedRows(day: string): string[] {
-  const section = read("docs/expected-results.md").split(`## Morning of ${day} May 2026`)[1].split("\n## ")[0];
-  return section
-    .split("\n")
-    .filter((line) => /\| (act|pending|fyi) \|/.test(line))
-    .map((line) => {
-      const [, , priority, state, refs] = line.split("|").map((cell) => cell.trim());
-      return `${refs.split(", ").sort().join(", ")} | ${priority} | ${state}`;
-    })
-    .sort();
-}
-
-const actualRows = (result: Handover) =>
-  result.items.map((item) => `${item.refs.map(shortId).sort().join(", ")} | ${item.priority} | ${item.state}`).sort();
 
 const find = (result: Handover, start: string) => {
   const item = result.items.find(({ text }) => text.startsWith(start));
@@ -46,8 +25,11 @@ describe("sample data", () => {
 
   it.each([["29", may29, 13], ["30", may30, 19]] as const)("matches the reviewed list for %s May", (day, result, count) => {
     expect(expectedRows(day)).toHaveLength(count);
-    expect(actualRows(result)).toEqual(expectedRows(day));
-    expect(result.warnings).toEqual([]);
+    expect(differences(expectedRows(day), actualRows(result))).toEqual([]);
+    expect(result.items).toHaveLength(count);
+    // Greetings and small asides are not issues, so they are listed for the manager to read.
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toMatch(/not used in any item.*Hi all.*Passing it on again/);
   });
 
   it("gives every item a source with the original words", () => {

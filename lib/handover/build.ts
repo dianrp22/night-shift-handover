@@ -1,36 +1,52 @@
-import { checkExcerpts, entryFromEvent, entryFromProse, type Entry } from "./entries";
+import { entryFromEvent, entryFromProse, type Entry } from "./entries";
 import { findFlags, findSkippedDecision } from "./flags";
+import { checkProse } from "./prose-check";
+import type { RawNight } from "./prose-reader";
 import { buildThreads, type Thread } from "./threads";
 import { addDays } from "./time";
 import { TOPICS } from "./topics";
-import type { Handover, HandoverItem, HandoverRequest, HotelEvent, Priority, ProseEntry, State } from "./types";
+import type { Handover, HandoverItem, HandoverRequest, HotelEvent, Priority, State } from "./types";
+import { warn, type Warning } from "./warnings";
 
 const URGENT = /\b(urgent|emergency|fire|smoke|flood(ed|ing)?|police|locked out)\b/i;
 const PRIORITY_ORDER: Priority[] = ["act", "pending", "fyi"];
 
+export interface Report {
+  handover: Handover;
+  /** Same warnings as in the handover, with codes for logging. */
+  warnings: Warning[];
+  proseEntryCount: number;
+  /** Entries logged after the selected morning. */
+  laterEntryCount: number;
+}
+
+export function buildHandover(request: HandoverRequest, nights: RawNight[]): Handover {
+  return buildReport(request, nights).handover;
+}
+
 /** Builds the handover from checked input. Pure: same input, same output. */
-export function buildHandover(request: HandoverRequest, proseEntries: ProseEntry[]): Handover {
+export function buildReport(request: HandoverRequest, nights: RawNight[]): Report {
   const { morningDate, hotel } = request;
   if (request.events.length === 0 && request.proseText.trim() === "") {
-    return { morningDate, items: [], sources: {}, warnings: ["No input received; verify the feed."] };
+    const warning = warn("empty_feed", "No input received; verify the feed.");
+    return { handover: { morningDate, items: [], sources: {}, warnings: [warning.message] }, warnings: [warning], proseEntryCount: 0, laterEntryCount: 0 };
   }
 
   const { events, warnings } = giveUniqueIds(request.events);
-  const prose = checkExcerpts(proseEntries, request.proseText);
+  const prose = checkProse(nights, request.proseText, morningDate);
   warnings.push(...prose.warnings);
 
   const usedIds = new Set(events.map(({ id }) => id));
-  const entries = [
+  const all = [
     ...events.map((event) => entryFromEvent(event, hotel.timezone)),
-    ...prose.valid.map((entry, index) => entryFromProse(entry, uniqueId(`prose-${index + 1}`, usedIds), hotel.timezone)),
-  ]
-    .filter((entry) => entry.morning <= morningDate)
-    .sort((a, b) => a.sortAt - b.sortAt);
+    ...prose.entries.map((entry, index) => entryFromProse(entry, uniqueId(`prose-${index + 1}`, usedIds), hotel.timezone)),
+  ];
+  const entries = all.filter((entry) => entry.morning <= morningDate).sort((a, b) => a.sortAt - b.sortAt);
 
   if (entries.length === 0) {
-    warnings.push("No entries up to this morning; verify the feed.");
+    warnings.push(warn("no_entries_yet", "No entries up to this morning; verify the feed."));
   } else if (!entries.some((entry) => entry.morning === morningDate)) {
-    warnings.push("No entries for the most recent shift; verify the feed. This does not mean the night was quiet.");
+    warnings.push(warn("no_entries_tonight", "No entries for the most recent shift; verify the feed. This does not mean the night was quiet."));
   }
 
   const joined = buildThreads(entries);
@@ -48,6 +64,7 @@ export function buildHandover(request: HandoverRequest, proseEntries: ProseEntry
       const used = [...new Set([...thread.entries, ...evidence])].sort((a, b) => a.sortAt - b.sortAt);
       sources.push(...used.map((entry): [string, { text: string }] => [entry.id, { text: entry.source }]));
       const item: HandoverItem = {
+        topic: thread.topic,
         text: textOf(thread, state, morningDate),
         priority: priorityOf(thread),
         state,
@@ -59,7 +76,12 @@ export function buildHandover(request: HandoverRequest, proseEntries: ProseEntry
     })
     .sort((a, b) => PRIORITY_ORDER.indexOf(a.priority) - PRIORITY_ORDER.indexOf(b.priority));
 
-  return { morningDate, items, sources: Object.fromEntries(sources), warnings };
+  return {
+    handover: { morningDate, items, sources: Object.fromEntries(sources), warnings: warnings.map(({ message }) => message) },
+    warnings,
+    proseEntryCount: prose.entries.length,
+    laterEntryCount: all.length - entries.length,
+  };
 }
 
 /** State depends on when the issue started, not on its last update. */
@@ -120,20 +142,20 @@ function uniqueId(id: string, used: Set<string>): string {
 }
 
 /** The same event sent twice counts once. Different events with one ID are both kept. */
-function giveUniqueIds(events: HotelEvent[]): { events: HotelEvent[]; warnings: string[] } {
-  const warnings: string[] = [];
+function giveUniqueIds(events: HotelEvent[]): { events: HotelEvent[]; warnings: Warning[] } {
+  const warnings: Warning[] = [];
   const seen = new Set<string>();
   const used = new Set<string>();
   const unique: HotelEvent[] = [];
   for (const event of events) {
     const content = JSON.stringify(event);
     if (seen.has(content)) {
-      warnings.push(`Event ${event.id} was sent more than once. The copy is ignored.`);
+      warnings.push(warn("duplicate_event", `Event ${event.id} was sent more than once. The copy is ignored.`));
       continue;
     }
     seen.add(content);
     const id = uniqueId(event.id, used);
-    if (id !== event.id) warnings.push(`Different events share the ID ${event.id}. One is shown as ${id}.`);
+    if (id !== event.id) warnings.push(warn("shared_event_id", `Different events share the ID ${event.id}. One is shown as ${id}.`));
     unique.push({ ...event, id });
   }
   return { events: unique, warnings };

@@ -53,11 +53,11 @@ export type TopicId = (typeof TOPIC_IDS)[number];
 export const PROSE_STATUSES = ["resolved", "unresolved", "pending", "assumed_resolved"] as const;
 export type ProseStatus = (typeof PROSE_STATUSES)[number];
 
-/** One issue read from the free-text log. This is the format the model must return. */
+/** One issue from the free-text log, after the model's answer was checked against the log. */
 export interface ProseEntry {
-  /** Copied word for word from the log. Code checks that it exists there. */
+  /** Original words, taken from the log itself. */
   excerpt: string;
-  /** English summary of the excerpt only. */
+  /** English summary, or the original text if the summary failed a check. */
   summary: string;
   /** The morning on which this night shift ended, YYYY-MM-DD. */
   morningDate: string;
@@ -73,9 +73,12 @@ export interface ProseEntry {
   status: ProseStatus;
   /** Word-for-word phrase meaning "tomorrow", in any language. */
   tomorrowPhrase: string | null;
+  /** Problems found while checking this entry. */
+  flags: string[];
 }
 
 export interface HandoverItem {
+  topic: TopicId;
   text: string;
   priority: Priority;
   state: State;

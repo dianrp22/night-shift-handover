@@ -1,9 +1,9 @@
-import type { ProseEntry } from "@/lib/handover/types";
+import type { RawEntry, RawNight } from "@/lib/handover/prose-reader";
 
-const base = { morningDate: "2026-05-28", time: null, location: null, guest: null, tomorrowPhrase: null };
+const base = { time: null, location: null, guest: null, tomorrowPhrase: null };
 
 /** Hand-made: what the model should return for data/night-logs.md. Keys match docs/expected-results.md. */
-export const SAMPLE_PROSE: Record<string, ProseEntry> = {
+export const SAMPLE_PROSE: Record<string, RawEntry> = {
   "P-210": { ...base, time: "01:00", topic: "check_in", rooms: ["210"], status: "resolved",
     excerpt: "One late check-in around 1am, gentleman in 210, all fine, deposit taken.",
     summary: "Late check-in around 1am, all fine, deposit taken." },
@@ -32,3 +32,14 @@ export const SAMPLE_PROSE: Record<string, ProseEntry> = {
     excerpt: "Coffee machine in the back is acting up too but that's a daytime problem.",
     summary: "The coffee machine in the back is acting up." },
 };
+
+export const SAMPLE_NIGHTS: RawNight[] = [
+  {
+    heading: "Night of Wed 27 May → morning Thu 28 May (relief cover — system was down)",
+    morningDay: 28,
+    morningMonth: 5,
+    morningYear: null,
+    weekday: 4,
+    entries: Object.values(SAMPLE_PROSE),
+  },
+];

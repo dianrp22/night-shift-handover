@@ -77,6 +77,11 @@ export function entryFromEvent(event: HotelEvent, offset: string): Entry {
 
 export function entryFromProse(prose: ProseEntry, id: string, offset: string): Entry {
   const night = addDays(prose.morningDate, -1);
+  const flags = [...prose.flags];
+  if (prose.status === "assumed_resolved") flags.push("Staff assumed this was solved. Nothing confirms it.");
+  // The model may read an entry as finished although staff wrote that something is left.
+  const isContradicted = prose.status === "resolved" && OUTSTANDING.test(withoutQuotes(prose.excerpt));
+  if (isContradicted) flags.push("This was read as resolved, but the text says something is still outstanding. Kept open.");
   // Without a time, sort at the end of the shift.
   let date: string | null = null;
   let sortAt = shiftEnd(prose.morningDate, offset);
@@ -95,32 +100,13 @@ export function entryFromProse(prose: ProseEntry, id: string, offset: string): E
       area: prose.location ? parseArea(prose.location) ?? { label: prose.location, name: prose.location.toLowerCase(), floor: null, nearRoom: null } : null,
     }),
     guest: prose.guest,
-    isOpen: prose.status !== "resolved",
+    isOpen: prose.status !== "resolved" || isContradicted,
     isAssumedResolved: prose.status === "assumed_resolved",
     morning: prose.morningDate,
     sortAt,
     date,
     when: prose.time && date ? `${formatDate(date)} ${prose.time}` : `night of ${formatDate(night)} to ${formatDate(prose.morningDate)}`,
     tomorrowPhrase: prose.tomorrowPhrase,
-    flags: prose.status === "assumed_resolved" ? ["Staff assumed this was solved. Nothing confirms it."] : [],
+    flags,
   };
-}
-
-const squash = (text: string) => text.replace(/\s+/g, " ").trim();
-
-/** Keeps only entries whose excerpt really exists in the log. */
-export function checkExcerpts(entries: ProseEntry[], proseText: string): { valid: ProseEntry[]; warnings: string[] } {
-  const log = squash(proseText);
-  const valid: ProseEntry[] = [];
-  const warnings: string[] = [];
-  for (const entry of entries) {
-    const excerpt = squash(entry.excerpt);
-    if (excerpt === "" || !log.includes(excerpt)) {
-      warnings.push("An entry read from the night log was left out because its excerpt is not in the log. Check the original log.");
-      continue;
-    }
-    const hasPhrase = entry.tomorrowPhrase !== null && excerpt.includes(squash(entry.tomorrowPhrase));
-    valid.push({ ...entry, tomorrowPhrase: hasPhrase ? entry.tomorrowPhrase : null });
-  }
-  return { valid, warnings };
 }

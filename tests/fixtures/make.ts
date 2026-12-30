@@ -1,4 +1,7 @@
-import type { HandoverRequest, HotelEvent, ProseEntry } from "@/lib/handover/types";
+import type { RawEntry, RawNight } from "@/lib/handover/prose-reader";
+import type { HandoverRequest, HotelEvent } from "@/lib/handover/types";
+
+export type NightEntry = RawEntry & { morningDate: string };
 
 /** A made-up hotel in another timezone. Nothing here comes from the sample data. */
 export const HOTEL = { id: "pine-lodge", name: "Pine Lodge", timezone: "-05:00" };
@@ -17,7 +20,7 @@ export function event(time: string, description: string, extra: Partial<HotelEve
   };
 }
 
-export function prose(morningDate: string, excerpt: string, extra: Partial<ProseEntry> = {}): ProseEntry {
+export function prose(morningDate: string, excerpt: string, extra: Partial<RawEntry> = {}): NightEntry {
   return {
     excerpt,
     summary: excerpt,
@@ -33,6 +36,17 @@ export function prose(morningDate: string, excerpt: string, extra: Partial<Prose
   };
 }
 
-export function request(morningDate: string, events: HotelEvent[], proseEntries: ProseEntry[] = []): HandoverRequest {
-  return { hotel: HOTEL, events, proseText: proseEntries.map(({ excerpt }) => excerpt).join("\n\n"), morningDate };
+const heading = (morningDate: string) => `Night before ${morningDate}`;
+
+/** What the model would return for these entries. */
+export function nightsOf(entries: NightEntry[]): RawNight[] {
+  return entries.map((entry) => {
+    const [year, month, day] = entry.morningDate.split("-").map(Number);
+    return { heading: heading(entry.morningDate), morningDay: day, morningMonth: month, morningYear: year, weekday: null, entries: [entry] };
+  });
+}
+
+export function request(morningDate: string, events: HotelEvent[], entries: NightEntry[] = []): HandoverRequest {
+  const proseText = entries.map((entry) => `${heading(entry.morningDate)}\n\n${entry.excerpt}`).join("\n\n");
+  return { hotel: HOTEL, events, proseText, morningDate };
 }
