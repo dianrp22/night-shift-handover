@@ -9,7 +9,8 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run --passWithNoTests",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check:live": "node --env-file=.env.local node_modules/vitest/vitest.mjs run --config vitest.live.config.mts"
   },
   "dependencies": {
     "next": "16.5.3",
