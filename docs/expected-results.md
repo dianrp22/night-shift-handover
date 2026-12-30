@@ -30,7 +30,7 @@ Tests should check against them. Wording may vary; priority, state, and sources 
 | P-208 | Room 208 safe will not open (Chinese) |
 | P-coffee | Back-office coffee machine |
 
-⚠️ means the item must flag something unclear. See the sections about unclear information below.
+⚠️ means something about the item is unclear. The app flags it, except for two items: 204 on 26 May (the word "smooth" in `0001`) and the walk-in on 27 May. See the sections about unclear information below.
 
 ## Morning of 26 May 2026 (5 items)
 

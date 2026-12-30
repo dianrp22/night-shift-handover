@@ -4,7 +4,8 @@
 
 - Session 1: 30 December 2026, 10:12 to 11:55 WIB, 1 hour 43 minutes. Dian had read the brief and the data before this time.
 - Session 2: 30 December 2026, 12:11 to 12:21 WIB, 10 minutes. We added the mornings of 26, 27 and 28 May.
-- Total: 1 hour 53 minutes, within the 2-hour limit. The break between the sessions is not counted.
+- Session 3: 30 December 2026, 12:43 to 12:47 WIB, 4 minutes. Final check and small text edits in the docs. No app code changed.
+- Total: 1 hour 57 minutes, within the 2-hour limit. The breaks between the sessions are not counted.
 
 ## Status
 
@@ -48,9 +49,9 @@ A finished issue that lasted several nights is shown for one more morning as `re
   - A wrong field, topic, or status rejects the whole answer, and we ask once more.
   - An excerpt must be in the log word for word. If not, the entry is dropped with a warning.
   - Rooms, locations, names, and times that are not in the excerpt are removed. Removed rooms and locations are flagged.
-  - Numbers in the summary must be in the excerpt. If not, or if the summary is not in English, the original text is shown with a flag.
+  - Numbers in the summary must be in the excerpt. If not, or if the summary uses a non-Latin alphabet such as Chinese, the original text is shown with a flag. The code does not notice a summary in another language with Latin letters, such as Indonesian.
   - If some log text is not used, a second read asks the model about each unused passage. This costs one more call for most logs.
-  - Log text that is still not used is quoted in a warning. It often lists harmless greetings.
+  - Most log text that is still not used is quoted in a warning. It often lists harmless greetings. Very short pieces, titles without a number, and text from a later night are not quoted.
 - If the first read fails twice, the response is 503 with no items. If only the second read fails, the handover is returned, the unused text is in the warning, and the answer is not cached.
 - `action` is a fixed suggestion for each topic, not a logged fact.
 - `flags` lists what is missing, unclear, or conflicting.
@@ -118,7 +119,7 @@ Dian also ran `npm run check:live` on 30 December 2026 at 11:33 WIB. All 10 test
 
 ## Checks with the real model
 
-`npm run check:live` reads the sample log 3 times for each morning, without the cache, and compares every item with `docs/expected-results.md`. `LIVE_MORNINGS` can choose other mornings.
+`npm run check:live` reads the sample log 3 times for 29 May and 3 times for 30 May, without the cache, and compares every item with `docs/expected-results.md`. `LIVE_MORNINGS` can choose other mornings.
 
 What happened in session 1, in order (each round is 6 runs):
 
@@ -180,6 +181,7 @@ We keep `gemini-3.5-flash-lite`. This is a small sample at one busy moment. It s
 
 ## Limits on unseen input
 
+- Very short log text can be lost. If the first read skips a piece with fewer than 8 letters or digits, such as "Fire!", or a title without a number, such as "# Lift is broken", it is not sent to the second read and not shown in the warning. For Chinese, Japanese, and Korean, the limit is fewer than 3 characters.
 - Topics of structured events come from English keywords. Other wording or languages become "Other": still shown, but not joined.
 - Priority comes from a fixed table per topic, plus a few urgent words such as "fire". The table is our judgment.
 - "Tomorrow" is only detected in English for structured events.
@@ -200,4 +202,4 @@ Before any real guest data is used: move to the paid tier and check Google's ful
 
 ## One surprise
 
-I was surprised that the AI could skip an important issue, even in a short log. In one run it missed room 205. I learned that code must check what the AI did not read.
+I was surprised that the AI did not give the same result every time, even for a short log. During testing, room 205 was missing from one run, although another run with the same log had it. In other runs, the AI skipped the coffee machine. We added a second read, and both are now in the live handover. The AI can still make mistakes, so the page also shows most log text that was not used.
