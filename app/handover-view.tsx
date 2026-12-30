@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import type { Handover, HandoverItem, Priority, State } from "@/lib/handover/types";
 import type { SampleInput } from "@/lib/sample";
 
-const GROUPS: { priority: Priority; title: string; hint: string }[] = [
-  { priority: "act", title: "Act now", hint: "Do these first." },
-  { priority: "pending", title: "Pending", hint: "Needs a decision or a follow-up." },
-  { priority: "fyi", title: "For your information", hint: "No urgent action." },
+const GROUPS: { priority: Priority; title: string; short: string; hint: string }[] = [
+  { priority: "act", title: "Act now", short: "Act now", hint: "Do these first." },
+  { priority: "pending", title: "Pending", short: "Pending", hint: "Needs a decision or a follow-up." },
+  { priority: "fyi", title: "For your information", short: "For info", hint: "No urgent action." },
 ];
 const STATES: Record<State, string> = {
   still_open: "Still open from earlier",
@@ -67,7 +67,7 @@ export function HandoverView({ sample, mornings }: Props) {
       <div ref={results} tabIndex={-1} className="results" aria-busy={outcome === null}>
         <p role="status" className={outcome ? "visually-hidden" : "notice"}>
           {outcome === null && `Loading the handover for ${formatMorning(request.morning)}. This can take up to a minute.`}
-          {outcome && "handover" in outcome && `Handover for ${formatMorning(request.morning)} loaded: ${outcome.handover.items.length} items.`}
+          {outcome && "handover" in outcome && `Handover for ${formatMorning(request.morning)} loaded: ${outcome.handover.items.length} ${outcome.handover.items.length === 1 ? "item" : "items"}.`}
         </p>
         {outcome && "error" in outcome && (
           <div role="alert" className="notice failed">
@@ -93,9 +93,10 @@ function Results({ handover }: { handover: Handover }) {
         <p className="notice">There are no items to show. This does not mean the night was quiet.</p>
       ) : (
         <nav aria-label="Priorities">
-          {groups.map(({ priority, title, items }) => (
-            <a key={priority} href={`#${priority}`} className={priority}>
-              <strong>{items.length}</strong> {title}
+          {groups.map(({ priority, short, items }) => (
+            // Without a link target, this is only a count.
+            <a key={priority} href={items.length > 0 ? `#${priority}` : undefined} className={priority}>
+              <strong>{items.length}</strong> {short}
             </a>
           ))}
         </nav>
