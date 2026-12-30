@@ -3,7 +3,8 @@
 ## Time
 
 - Start: 30 December 2026, 10:12 WIB. Dian had read the brief and the data before this time.
-- Stop: to do
+- Stop: 30 December 2026, 11:55 WIB
+- Total: 1 hours 43 minutes, within the 2-hour limit.
 
 ## Status
 
@@ -16,7 +17,7 @@ Built: input checks, the 07:00 cut, joining across nights, state and priority ru
 - **Gemini only reads the free-text log.** Our own code decides state, priority, and which entries belong together, so repeated requests stay consistent.
 - **Model: `gemini-3.5-flash-lite`.** Google's docs list it as stable, with structured output supported and no shutdown date announced. Checked on 30 December 2026 at https://aistudio.google.com/docs/models/gemini-3.5-flash-lite.
 - **Temperature 0 is sent but has no effect.** Google's docs say this model ignores `temperature`. Repeated requests stay stable because of our checks and rules, not because of this setting.
-- **Google is asked not to store the request** (`store: false`), because logs contain guest data.
+- **Google is asked not to store the request** (`store: false`). This does not change how Google may use the content. See "Data use".
 
 ## Reconciliation across nights
 
@@ -82,6 +83,10 @@ The endpoint has no login, so that reviewers can test it. This is a known risk: 
 What limits the risk today: a request may have at most 1 MB, 2,000 events, and 20,000 characters of free text. Larger requests return 413 before the model is called. There is no limit on the number of requests.
 
 Before real use: a key for each hotel, a rate limit, and a spending limit at Google.
+
+## Data use
+
+Google's pricing page says that free-tier content is used to improve its products, and paid-tier content is not (checked on 30 December 2026 at https://aistudio.google.com/docs/pricing). We use only sample and made-up data. Real guest data would need the paid tier and a check of the full terms, which we have not done.
 
 ## Logs
 
@@ -171,8 +176,8 @@ Most valuable first:
 3. More unseen logs in other languages, with reviewed results, including times in words such as "jam 11 malam".
 4. A shared cache, with rules for how long guest data is kept.
 
-Before any real guest data is used, Google's data-use terms for the Gemini API must be checked. We have not done this. We used only the sample data and made-up logs.
+Before any real guest data is used: move to the paid tier and check Google's full terms. See "Data use".
 
 ## One surprise
 
-To do.
+I was surprised that the AI could skip an important issue, even in a short log. In one run it missed room 205. I learned that code must check what the AI did not read.
