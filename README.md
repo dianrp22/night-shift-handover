@@ -2,20 +2,26 @@
 
 Turns a hotel's night-shift events and free-text logs into an action-first handover for the morning manager.
 
-**Live page:** https://night-shift-handover-ten.vercel.app
+- **Live page:** https://night-shift-handover-ten.vercel.app
+- **API URL:** `POST https://night-shift-handover-ten.vercel.app/handover`
 
 ## Run locally
 
-Needs Node 22.
+Needs Node 22 and a Gemini API key.
 
 ```sh
-nvm use
+git clone https://github.com/dianrp22/night-shift-handover.git
+cd night-shift-handover
+nvm install 22               # only if you do not have Node 22
+nvm use 22
 npm install
 cp .env.example .env.local   # then add your Gemini key
-npm run dev
+npm run dev                  # open http://localhost:3000
 ```
 
 ## API
+
+Run this in the project folder. It needs `jq`.
 
 ```sh
 jq -n --slurpfile d data/events.json --rawfile p data/night-logs.md \

@@ -1,10 +1,8 @@
 # Decisions
 
-Work in progress. Sections marked "To do" are filled in as the work happens.
-
 ## Time
 
-- Start: 30 December 2026, 10:12 WIB
+- Start: 30 December 2026, 10:12 WIB. Dian had read the brief and the data before this time.
 - Stop: to do
 
 ## Status
@@ -13,7 +11,7 @@ Built: input checks, the 07:00 cut, joining across nights, state and priority ru
 
 ## Decisions so far
 
-- **Expected results first.** Claude drafted the results for 29 and 30 May from the data. Dian reviewed and corrected them before any code was written. See `docs/expected-results.md`.
+- **Expected results first.** Claude drafted the results for 29 and 30 May from the data. Dian reviewed them, with help from a separate AI chat, and corrected room 312 before any code was written. See `docs/expected-results.md`.
 - **Next.js on Vercel.** One project serves both the JSON endpoint and the browser view.
 - **Gemini only reads the free-text log.** Our own code decides state, priority, and which entries belong together, so repeated requests stay consistent.
 - **Model: `gemini-3.5-flash-lite`.** Google's docs list it as stable, with structured output supported and no shutdown date announced. Checked on 30 December 2026 at https://aistudio.google.com/docs/models/gemini-3.5-flash-lite.
@@ -91,11 +89,26 @@ One JSON line per request: request ID, hotel, morning, entry counts, model time,
 
 ## What we skipped, and why
 
-To do.
+- **Login and request rate limit.** Reviewers must be able to test the endpoint. There is only a size limit.
+- **Shared cache.** The in-memory cache was enough for this test. A shared one needs rules for keeping guest data.
+- **Upload on the page.** The page shows only the sample data. Other data can be sent to the API.
+- **More mornings on the page.** It offers only 29 and 30 May, because we reviewed the expected results only for those mornings. The API accepts other dates.
+- **Alerts.** A failed handover is logged, but nobody is told.
+- **Some tests.** We did not test on a real phone, in Safari or Firefox, or with a screen reader. We checked phone widths in desktop Chrome only. We also did not test a log close to the 20,000 character limit with the real model.
 
 ## Where AI helped, and one claim we verified
 
-To do.
+Claude Code wrote most of the code, tests, and docs. Dian gave the direction and reviewed the results. Dian also used a separate AI chat to understand the brief, plan the work, write prompts, and review results. The room 312 correction to the expected results came from that review.
+
+**The claim:** Claude assumed that one more prompt rule was enough to stop Gemini from skipping issues.
+
+**The check:** `npm run check:live` compares real Gemini runs with `docs/expected-results.md`.
+
+**The result:** the claim was wrong. The first 6 runs after the rule matched, but in a later round only 2 of 6 did. Three runs missed the coffee machine, and one missed room 205, an `act` item.
+
+**The fix:** a second read of the log text that was not used (commit `b159618`). Its first version matched 5 of 6 runs. After we made the model answer for every unused passage, two rounds matched 6 of 6.
+
+Dian also ran `npm run check:live` on 30 December 2026 at 11:33 WIB. All 10 tests passed, including 6 of 6 sample runs.
 
 ## Checks with the real model
 
@@ -126,10 +139,18 @@ These are small samples. The model can still miss an entry. The API key also has
 - "Tomorrow" is only detected in English for structured events.
 - If a room changes guests and a later entry has no guest name, it may join the earlier guest's open issue.
 - Timezones must be UTC offsets such as `+08:00`. Names such as `Asia/Singapore` are rejected.
+- Times in words are only understood in the English "am/pm" form. In our Indonesian test log, room 41 says "jam 11 malam". Gemini wrote "11 PM", which our check reads as 23:00, but it reads the original only as the number 11. The two do not match, so the page shows the Indonesian text with a flag instead of an English summary. Nothing is lost, but the manager may need a translation.
 
 ## Hours 3 to 6
 
-To do.
+Most valuable first:
+
+1. A key for each hotel, a request rate limit, and a spending limit. Today anyone can use up the quota and stop new handovers.
+2. Alerts for failed handovers, because the service runs unattended.
+3. More unseen logs in other languages, with reviewed results, including times in words such as "jam 11 malam".
+4. A shared cache, with rules for how long guest data is kept.
+
+Before any real guest data is used, Google's data-use terms for the Gemini API must be checked. We have not done this. We used only the sample data and made-up logs.
 
 ## One surprise
 
