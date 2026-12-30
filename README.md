@@ -2,7 +2,7 @@
 
 Turns a hotel's night-shift events and free-text logs into an action-first handover for the morning manager.
 
-**Status:** project setup only. The API and browser view are not built yet.
+**Status:** `POST /handover` works for structured events. The free-text reader and the browser view are not built yet, so a request with `proseText` returns 503.
 
 ## Run locally
 
