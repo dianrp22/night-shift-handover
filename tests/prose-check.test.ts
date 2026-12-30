@@ -96,3 +96,21 @@ describe("adding entries from a second read", () => {
     expect(result.map(({ entries }) => entries.length)).toEqual([0, 1]);
   });
 });
+
+describe("a log with several nights", () => {
+  const log = "Notes for all shifts.\n\nNight of 13 Jan\nTap drips. Old remark here.\n\nNight of 14 Jan\nSecret later issue. Later remark here.";
+  const nights = [
+    night("Night of 13 Jan", { entries: [raw({ excerpt: "Tap drips." })] }),
+    night("Night of 14 Jan", { morningDay: 15, entries: [raw({ excerpt: "Secret later issue." }), raw({ excerpt: "Not in the log." })] }),
+  ];
+  const messages = (selected: string) => checkProse(nights, log, selected).warnings.map(({ message }) => message).join(" ");
+
+  it("quotes nothing from a later night", () => {
+    expect(messages("2027-01-14")).toMatch(/“Notes for all shifts.” “Old remark here.”$/);
+    expect(messages("2027-01-13")).toBe("");
+  });
+
+  it("quotes both nights when both are over", () => {
+    expect(messages("2027-01-15")).toMatch(/excerpt is not in the log.*Old remark here.*Later remark here/);
+  });
+});

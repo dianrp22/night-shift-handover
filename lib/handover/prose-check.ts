@@ -67,11 +67,15 @@ export function checkProse(nights: RawNight[], proseText: string, morningDate: s
     const heading = night.heading ? locate(proseText, night.heading) : null;
     if (heading) covered.push(lineAround(proseText, heading));
     const date = resolveMorning(night, heading !== null, morningDate);
-    if (date.warning) warnings.push(date.warning);
+    // A later night must not appear on this morning, not even in a warning.
+    const isLater = heading !== null && date.morning > morningDate;
+    if (isLater) covered.push(laterText(proseText, heading, nights, morningDate));
+    else if (date.warning) warnings.push(date.warning);
 
     for (const raw of night.entries) {
       const range = locate(proseText, raw.excerpt);
       if (!range) {
+        if (isLater) continue;
         warnings.push(warn("excerpt_not_in_log", "An entry read from the night log was left out because its excerpt is not in the log. Check the original log."));
         continue;
       }
@@ -85,6 +89,18 @@ export function checkProse(nights: RawNight[], proseText: string, morningDate: s
     warnings.push(warn("log_not_covered", `Some of the night log is not used in any item. Please read it: ${missed.map((text) => `“${text}”`).join(" ")}`));
   }
   return { entries, warnings };
+}
+
+/** The section of a later night: from its heading to the next one. */
+function laterText(proseText: string, heading: Range, nights: RawNight[], morningDate: string): Range {
+  const sections = nights.flatMap((night) => {
+    const range = night.heading ? locate(proseText, night.heading) : null;
+    return range ? [{ start: lineAround(proseText, range).start, isLater: resolveMorning(night, true, morningDate).morning > morningDate }] : [];
+  });
+  const end = Math.min(proseText.length, ...sections.map(({ start }) => start).filter((start) => start > heading.start));
+  // If every night in the log is later, its introduction was also written later.
+  const isWholeLogLater = sections.length === nights.length && sections.every((section) => section.isLater);
+  return { start: isWholeLogLater ? 0 : lineAround(proseText, heading).start, end };
 }
 
 /** Removes or flags every field that the excerpt does not support. */
