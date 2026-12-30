@@ -9,16 +9,18 @@ Work in progress. Sections marked "To do" are filled in as the work happens.
 
 ## Status
 
-Built: input checks, the 07:00 cut, joining across nights, state and priority rules, and `POST /handover`.
+Built: input checks, the 07:00 cut, joining across nights, state and priority rules, the Gemini reader, structured JSON logs, and `POST /handover`.
 
-Not built yet: the Gemini reader, the browser view, and structured logging. Until the reader exists, a request with free text returns 503 instead of ignoring the text.
+Not built yet: the browser view.
 
 ## Decisions so far
 
 - **Expected results first.** Claude drafted the results for 29 and 30 May from the data. Dian reviewed and corrected them before any code was written. See `docs/expected-results.md`.
 - **Next.js on Vercel.** One project serves both the JSON endpoint and the browser view.
-- **Gemini only reads the free-text log.** Planned: our own code decides state, priority, and which entries belong together, so repeated requests stay consistent.
+- **Gemini only reads the free-text log.** Our own code decides state, priority, and which entries belong together, so repeated requests stay consistent.
 - **Model: `gemini-3.5-flash-lite`.** Google's docs list it as stable, with structured output supported and no shutdown date announced. Checked on 30 December 2026 at https://aistudio.google.com/docs/models/gemini-3.5-flash-lite.
+- **Temperature 0 is sent but has no effect.** Google's docs say this model ignores `temperature`. Repeated requests stay stable because of our checks and rules, not because of this setting.
+- **Google is asked not to store the request** (`store: false`), because logs contain guest data.
 
 ## Reconciliation across nights
 
@@ -44,12 +46,35 @@ A finished issue that lasted several nights is shown for one more morning as `re
 ## Grounding and unclear input
 
 - Item text quotes the latest entry with its date and time. For free text it uses the model's short English summary, and the original words are in `sources`.
-- An entry from the model is dropped with a warning if its excerpt is not in the log.
+- The log is sent to the model as data, apart from our instructions. Text that gives orders becomes an entry to review.
+- Code checks every answer from the model (`lib/handover/prose-check.ts`):
+  - A wrong field, topic, or status rejects the whole answer, and we ask once more.
+  - An excerpt must be in the log word for word. If not, the entry is dropped with a warning.
+  - Rooms, locations, names, and times that are not in the excerpt are removed. Removed rooms and locations are flagged.
+  - Numbers in the summary must be in the excerpt. If not, or if the summary is not in English, the original text is shown with a flag.
+  - If some log text is not used, a second read asks the model about each unused passage. This costs one more call for most logs.
+  - Log text that is still not used is quoted in a warning. It often lists harmless greetings.
+- If the first read fails twice, the response is 503 with no items. If only the second read fails, the handover is returned, the unused text is in the warning, and the answer is not cached.
 - `action` is a fixed suggestion for each topic, not a logged fact.
 - `flags` lists what is missing, unclear, or conflicting.
 - Long quoted text inside an entry is not repeated and cannot affect topic or priority.
 
-To do: check the model's summary against its excerpt, and check that no part of the log was skipped.
+What the checks cannot catch: a summary with the right numbers but a wrong meaning, or a wrong topic or status. The original text is always in `sources`, and "still open" words in the text keep an entry open, but only in English.
+
+## Cache
+
+The reader keeps the last 50 answers in memory, by a hash of the log text, model, and prompt. Limits on Vercel:
+
+- Each server instance has its own cache. It is empty after a deploy or a cold start.
+- Two requests can reach different instances, so the same log can be read twice, with slightly different wording or, rarely, a different entry.
+- It saves time and cost. It does not guarantee the same answer.
+- Guest text stays in memory until the instance stops.
+
+A shared store such as Redis would fix the first three points, but needs rules for keeping guest data.
+
+## Logs
+
+One JSON line per request: request ID, hotel, morning, entry counts, model time, attempts, warning codes, and the topic, state, priority, and source IDs of each item. Errors have a reason such as `model_timeout`. Guest text and keys are not logged. The request ID is also in the `x-request-id` header.
 
 ## What we skipped, and why
 
@@ -58,6 +83,28 @@ To do.
 ## Where AI helped, and one claim we verified
 
 To do.
+
+## Checks with the real model
+
+`npm run check:live` reads the sample log 3 times for each morning, without the cache, and compares every item with `docs/expected-results.md`.
+
+What happened, in order (each round is 6 runs):
+
+1. 5 of 6 matched. One run missed the coffee machine. We added a prompt rule: issues can appear next to greetings and sign-offs.
+2. 6 of 6 matched.
+3. After a wording change, 2 runs matched and 4 hit Google's rate limit (429), so there was nothing to compare. We added a short wait before the retry.
+4. Only 2 of 6 matched. Three runs missed the coffee machine and one missed room 205, an `act` item. The prompt alone was not reliable, so we added a second read of the unused text.
+5. 5 of 6 matched. The second read could still skip a passage. Now the model must answer for every unused passage, and code checks that it did.
+6. 6 of 6 matched.
+7. 6 of 6 matched, with the final code. In two runs the second read recovered issues that the first read had skipped.
+
+The expected results were not changed during this work.
+
+`tests/live/second-read.live.ts` removes room 205 and the coffee machine from the first answer on purpose. The real model found both every time it answered. Some calls in our test runs hit the rate limit.
+
+A second live check uses a made-up log in Indonesian and English with an instruction inside. The instruction was not followed.
+
+These are small samples. The model can still miss an entry. The API key also has a low rate limit, which would not be enough for many hotels.
 
 ## Limits on unseen input
 
