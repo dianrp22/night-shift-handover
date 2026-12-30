@@ -132,6 +132,27 @@ A second live check uses a made-up log in Indonesian and English with an instruc
 
 These are small samples. The model can still miss an entry. The API key also has a low rate limit, which would not be enough for many hotels.
 
+### Comparison with a stronger model
+
+On 30 December 2026, 11:48 WIB, we ran the sample check with two models at the same time: 6 runs each, no cache, 45 seconds between rounds.
+
+| | `gemini-3.5-flash-lite` (current) | `gemini-3.6-flash` |
+|---|---|---|
+| Runs that matched | 6 | 0 |
+| Runs with a wrong answer | 0 | 1 |
+| Runs with no answer | 0 | 5 |
+| Issues missing after the first read | 0 | 1 |
+| Recovered by the second read | 0 | 0 (it timed out) |
+| Average model time, answered runs | 9.7 s | 79 s (1 run) |
+| 429 / 503 / timeout errors | 0 / 1 / 0 | 0 / 0 / 13 |
+
+- In the wrong run, room 208 was missing. The model had returned it, but had not copied the Chinese text word for word, so our check dropped it. The warning quoted the text.
+- We first tried `gemini-3.8-flash`, the newest stable Flash model. It gave no answer in 6 small test calls: one "high demand" error, and the others got no reply before we stopped them.
+- Our limit is 20 seconds for each call. With more time, `gemini-3.6-flash` might do better. We did not test that.
+- Price per 1 million tokens, input / output, from Google's docs: `gemini-3.5-flash-lite` $0.30 / $2.50. `gemini-3.6-flash` $0.75 / $3.75, and $1.50 / $7.50 from 1 January 2027.
+
+We keep `gemini-3.5-flash-lite`. This is a small sample at one busy moment. It shows that the stronger model was too slow for us that day, not that it reads worse.
+
 ## Limits on unseen input
 
 - Topics of structured events come from English keywords. Other wording or languages become "Other": still shown, but not joined.

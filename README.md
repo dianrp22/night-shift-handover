@@ -40,6 +40,8 @@ npm run typecheck
 npm run lint
 npm run build
 npm run check:live   # calls the real model; needs a key in .env.local
+# compare another model, with a wait between rounds:
+GEMINI_MODEL=gemini-3.6-flash LIVE_PAUSE_MS=45000 npm run check:live -- sample
 ```
 
 ## Documents
