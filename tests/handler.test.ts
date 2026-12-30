@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createHandler } from "@/lib/handover/handler";
+import { LIMITS } from "@/lib/handover/input";
 import type { LogFields } from "@/lib/handover/log";
 import { ProseReadError, type ProseReader } from "@/lib/handover/prose-reader";
 import { event, nightsOf, prose, request, type NightEntry } from "./fixtures/make";
@@ -22,6 +23,26 @@ describe("POST /handover", () => {
     expect(response.status).toBe(400);
     expect((await response.json()).problems.join(" ")).toMatch(/morningDate/);
     expect(lines.map(({ reason }) => reason)).toEqual(["invalid_json", "invalid_input"]);
+  });
+
+  it("returns 413 for input that is too large, without calling the model", async () => {
+    const read = vi.fn(reader([]));
+    const { POST, lines } = setup(read);
+    const base = request("2027-01-12", []);
+    const one = event("2027-01-12T01:00", "x");
+    const large = [
+      { ...base, proseText: "x".repeat(LIMITS.proseChars + 1) },
+      { ...base, events: Array(LIMITS.events + 1).fill(one) },
+      { ...base, extra: "x".repeat(LIMITS.bodyBytes) },
+    ];
+    for (const body of large) {
+      const response = await POST(post(body));
+      expect(response.status).toBe(413);
+      expect((await response.json()).error).toMatch(/limit is/);
+    }
+    expect(read).not.toHaveBeenCalled();
+    expect(lines.map(({ reason }) => reason)).toEqual(Array(3).fill("input_too_large"));
+    expect((await POST(post({ ...base, proseText: "x".repeat(LIMITS.proseChars) }))).status).toBe(200);
   });
 
   it("returns a handover, and reads prose only when there is some", async () => {

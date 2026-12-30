@@ -79,7 +79,12 @@ export interface ProseEntry {
 
 export interface HandoverItem {
   topic: TopicId;
+  /** The full statement: title and detail together. */
   text: string;
+  /** Place and topic, such as "Room 5 – Wifi". */
+  title: string;
+  /** What was logged, and when. */
+  detail: string;
   priority: Priority;
   state: State;
   refs: string[];

@@ -8,6 +8,38 @@ export class InputError extends Error {
   }
 }
 
+/** The endpoint is public, so these limits protect the server and the model quota. */
+export const LIMITS = { bodyBytes: 1_000_000, events: 2_000, proseChars: 20_000 };
+
+export class TooLargeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "TooLargeError";
+  }
+}
+
+/** Reads the body, but stops as soon as it is over the limit. */
+export async function readBody(request: Request): Promise<string> {
+  const tooLarge = () => new TooLargeError(`The request is too large. The limit is ${LIMITS.bodyBytes.toLocaleString("en")} bytes.`);
+  if (Number(request.headers.get("content-length")) > LIMITS.bodyBytes) throw tooLarge();
+  if (!request.body) return "";
+
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let size = 0;
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    size += value.byteLength;
+    if (size > LIMITS.bodyBytes) {
+      await reader.cancel();
+      throw tooLarge();
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
 type Fields = Record<string, unknown>;
 
 function isObject(value: unknown): value is Fields {
@@ -17,6 +49,12 @@ function isObject(value: unknown): value is Fields {
 /** Checks the whole body and reports every problem at once. Throws InputError. */
 export function parseRequest(body: unknown): HandoverRequest {
   if (!isObject(body)) throw new InputError(["The body must be a JSON object."]);
+  if (typeof body.proseText === "string" && body.proseText.length > LIMITS.proseChars) {
+    throw new TooLargeError(`proseText is too long. The limit is ${LIMITS.proseChars.toLocaleString("en")} characters.`);
+  }
+  if (Array.isArray(body.events) && body.events.length > LIMITS.events) {
+    throw new TooLargeError(`There are too many events. The limit is ${LIMITS.events.toLocaleString("en")}.`);
+  }
 
   const problems: string[] = [];
   const text = (source: Fields, key: string, path: string): string => {

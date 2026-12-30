@@ -63,9 +63,13 @@ export function buildReport(request: HandoverRequest, nights: RawNight[]): Repor
       flags.push(...findSkippedDecision(thread));
       const used = [...new Set([...thread.entries, ...evidence])].sort((a, b) => a.sortAt - b.sortAt);
       sources.push(...used.map((entry): [string, { text: string }] => [entry.id, { text: entry.source }]));
+      const title = `${placeLabel(thread)} – ${TOPICS[thread.topic].label}`;
+      const detail = detailOf(thread, state, morningDate);
       const item: HandoverItem = {
         topic: thread.topic,
-        text: textOf(thread, state, morningDate),
+        text: `${title}. ${detail}`,
+        title,
+        detail,
         priority: priorityOf(thread),
         state,
         refs: used.map(({ id }) => id),
@@ -102,12 +106,12 @@ export function priorityOf(thread: Thread): Priority {
   return TOPICS[thread.topic].priority;
 }
 
-function textOf(thread: Thread, state: State, morningDate: string): string {
+function detailOf(thread: Thread, state: State, morningDate: string): string {
   const last = thread.entries[thread.entries.length - 1];
   const isTonight = last.morning === morningDate;
   const logged = `${isTonight ? "Tonight" : "Last entry"} (${last.when}): ${withFullStop(last.summary)}`;
   const noUpdate = state === "still_open" && !isTonight ? " No update recorded since." : "";
-  return `${placeLabel(thread)} – ${TOPICS[thread.topic].label}. ${logged}${noUpdate}${otherRooms(thread, last)}`;
+  return `${logged}${noUpdate}${otherRooms(thread, last)}`;
 }
 
 /** Explains open rooms that the latest entry does not mention. */

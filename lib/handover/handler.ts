@@ -1,5 +1,5 @@
 import { buildReport } from "./build";
-import { InputError, parseRequest } from "./input";
+import { InputError, parseRequest, readBody, TooLargeError } from "./input";
 import { jsonLog, type Log, type LogFields } from "./log";
 import { ProseReadError, type ProseReader } from "./prose-reader";
 
@@ -22,8 +22,9 @@ export function createHandler(readProse: ProseReader, log: Log = jsonLog) {
 
     let body: unknown;
     try {
-      body = await request.json();
-    } catch {
+      body = JSON.parse(await readBody(request));
+    } catch (error) {
+      if (error instanceof TooLargeError) return finish(413, { error: error.message, requestId }, "input_too_large");
       return finish(400, { error: "The body is not valid JSON.", requestId }, "invalid_json");
     }
 
@@ -53,6 +54,7 @@ export function createHandler(readProse: ProseReader, log: Log = jsonLog) {
         fields.problems = error.problems;
         return finish(400, { error: "Invalid input.", problems: error.problems, requestId }, "invalid_input");
       }
+      if (error instanceof TooLargeError) return finish(413, { error: error.message, requestId }, "input_too_large");
       if (error instanceof ProseReadError) {
         Object.assign(fields, { modelMs: error.modelMs, modelAttempts: error.attempts });
         return finish(503, { error: "The night log could not be read. No handover was made. Please try again.", requestId }, error.reason);
